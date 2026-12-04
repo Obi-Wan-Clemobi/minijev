@@ -29,6 +29,7 @@ from transformers import DynamicCache
 
 from .. import flows
 from ..engine import Engine, StateCache
+from ..remote import load_engine
 from ..fixtures import GDPR_QUESTIONS, JEV_DOC_CASES, SHOES, gdpr_state
 from ..generation import generate, generate_logprobs, match_option, options_text, parse_json, same_format_run
 from ..judge import ask, branches_for, validate, with_modes
@@ -61,7 +62,7 @@ def engine() -> Engine:
     if _engine is None:
         with _lock:
             if _engine is None:
-                _engine = cached(Engine())  # model, threads and attention from minijev.env
+                _engine = cached(load_engine())  # model, threads and attention from minijev.env
     return _engine
 
 
@@ -361,7 +362,7 @@ def v1_set_model(req: ModelReq):
         raise HTTPException(400, f"model must be one of {MODELS}")
     with _lock:
         if _engine is None or _engine.name != req.name:
-            _engine = cached(Engine(req.name))
+            _engine = cached(load_engine(req.name))
     return {"model": _engine.name}
 
 

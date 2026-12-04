@@ -61,9 +61,9 @@ def main(argv: list[str] | None = None) -> None:
             q["criteria"] = args.levels
         req = {"state": args.state, "questions": {"q": q}}
 
-    from .engine import Engine
     from .judge import ask
-    engine = Engine(args.model) if args.model else Engine()
+    from .remote import load_engine
+    engine = load_engine(args.model)
     json.dump(ask(engine, req), sys.stdout, indent=2)
     print()
 
