@@ -8,6 +8,9 @@ from minijev import ask
 from minijev.engine_api import NeedsLocalModel, require_local
 from minijev.fake import FakeEngine
 from minijev.loader import load_engine
+from minijev.settings import Settings
+
+RAW = Settings(calibration="none")  # the answers must not depend on the shipped minijev.env
 
 NOUL = {"state": "The card was charged twice.", "questions": {"q": {"type": "noul", "instructions": "Is it urgent?"}}}
 CHOICE = {"state": "x", "questions": {"q": {"type": "choice", "instructions": "Which?", "criteria": {"a": "A", "b": "B", "c": "C"},
@@ -15,12 +18,12 @@ CHOICE = {"state": "x", "questions": {"q": {"type": "choice", "instructions": "W
 
 
 def test_ask_noul_on_a_fake_engine():
-    out = ask(FakeEngine(), NOUL)
+    out = ask(FakeEngine(), NOUL, settings=RAW)
     assert abs(out["answers"]["q"]["noul"] - 0.9) < 0.01
 
 
 def test_ask_choice_on_a_fake_engine_picks_the_first_class():
-    out = ask(FakeEngine(), CHOICE)
+    out = ask(FakeEngine(), CHOICE, settings=RAW)
     assert out["answers"]["q"]["choice"] == "a"
 
 
