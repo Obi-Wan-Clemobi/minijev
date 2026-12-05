@@ -57,6 +57,9 @@ use only that interface. `MINIJEV_ENGINE=module:callable` in `poc/minijev.env` c
 engine for tests. The generation baselines, the tree view and LoRA need a local model: with a remote engine their
 endpoints return 501.
 
+The packing and readout code (`pack`, `pack_tree`, `readouts`) is in `src/minijev/tree.py`. It needs only torch. An engine
+in another package can import `minijev.engine_api` and `minijev.tree`, and nothing else from minijev.
+
 ## The web app
 
 | Page | What you can do |
