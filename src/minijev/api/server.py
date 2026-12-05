@@ -61,10 +61,11 @@ _engine: Engine | None = None
 
 
 def run_lock(e: Engine):
-    """The lock a request holds while it runs. A local engine runs one forward pass at a time: it shares the model and
-    the state cache. A remote engine holds no weights, so its requests take no lock and one slow request cannot block
-    another (the host queue of the model layer orders them)."""
-    return contextlib.nullcontext() if getattr(e, "supports_local", True) is False else _lock  # unknown: lock
+    """The lock a request holds while it runs. A serial engine runs one request at a time: it shares a model, a
+    llama.cpp context or the state cache, and none of them is thread-safe. A non-serial engine (a remote server) takes
+    no lock, so one slow request cannot block another (the host queue of the model layer orders them). An engine
+    without the `serial` flag takes the lock."""
+    return contextlib.nullcontext() if getattr(e, "serial", True) is False else _lock
 
 
 def cached(e: Engine) -> Engine:

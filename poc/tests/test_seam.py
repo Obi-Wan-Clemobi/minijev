@@ -85,11 +85,16 @@ def test_remote_engine_requests_do_not_hold_the_server_lock():
         server._engine = old
 
 
-def test_local_engine_requests_still_take_the_server_lock():
+def test_serial_engines_and_unflagged_engines_take_the_server_lock():
     import minijev.api.server as server
 
-    class Local(FakeEngine):
-        supports_local = True
+    class Serial(FakeEngine):  # no Hugging Face model, but one context that is not thread-safe
+        serial = True
 
-    assert server.run_lock(Local()) is server._lock
+    class Unflagged:
+        pass
+
+    assert server.run_lock(Serial()) is server._lock
+    assert server.run_lock(Unflagged()) is server._lock
+    assert server.run_lock(None) is server._lock
     assert server.run_lock(FakeEngine()) is not server._lock

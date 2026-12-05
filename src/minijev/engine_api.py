@@ -90,6 +90,7 @@ class EngineAPI(Protocol):
     tok: object  # needs encode(text, add_special_tokens=False) -> list
     state_cache: StateCache
     supports_local: bool
+    serial: bool  # true: one request at a time (shared model, context or cache); false: requests may overlap
 
     def prefix_ids(self, state) -> list: ...
 

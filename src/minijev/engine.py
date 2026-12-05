@@ -15,6 +15,7 @@ from .settings import Settings
 
 class Engine:
     supports_local = True  # has .model and .tok: the generation baselines and LoRA work
+    serial = True  # one forward pass at a time
 
     def __init__(self, model: str | None = None, attn: str | None = None, threads: int | None = None,
                  adapter: str | None = None):

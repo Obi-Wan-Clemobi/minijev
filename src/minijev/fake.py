@@ -18,6 +18,7 @@ class _Text:
 
 class FakeEngine:
     supports_local = False
+    serial = False
 
     def __init__(self, model: str | None = None):
         self.name = model or "fake"
