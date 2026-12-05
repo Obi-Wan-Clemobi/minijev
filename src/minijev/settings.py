@@ -12,6 +12,8 @@ from pathlib import Path
 MODEL = "Qwen/Qwen2.5-0.5B-Instruct"
 SETTINGS_FILE = Path(os.environ.get("MINIJEV_ENV_FILE", Path.cwd() / "minijev.env"))
 CALIBRATION_DIR = Path(os.environ.get("MINIJEV_CALIBRATION_DIR", Path.cwd() / "calibration"))
+# MINIJEV_* variables that are not dials: where to find files (read at import) and a download switch
+PATH_VARIABLES = {"MINIJEV_INSECURE_SSL", "MINIJEV_ENV_FILE", "MINIJEV_CALIBRATION_DIR", "MINIJEV_DATA_DIR"}
 _FLOAT_OR_FITTED = ("temp_noul", "temp_choice", "temp_score", "bias_noul")
 
 
@@ -58,7 +60,7 @@ class Settings:
                     values[k.strip()] = v.strip().strip("\"'")
         values.update({k: v for k, v in os.environ.items() if k.startswith("MINIJEV_")})
         known = {"MINIJEV_" + f.name.upper(): f for f in fields(cls) if f.name != "fitted"}
-        unknown = sorted(set(values) - set(known) - {"MINIJEV_INSECURE_SSL"})
+        unknown = sorted(set(values) - set(known) - PATH_VARIABLES)
         if unknown:
             raise ValueError(f"unknown settings {unknown}; known: {sorted(known)}")
         kw = {}

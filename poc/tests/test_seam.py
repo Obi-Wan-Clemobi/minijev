@@ -47,3 +47,9 @@ def test_judge_and_loader_do_not_load_the_model_code():
     code = "import sys, minijev.judge, minijev.loader; assert 'minijev.engine' not in sys.modules and 'transformers' not in sys.modules"
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-400:]
+
+
+def test_path_variables_are_not_unknown_settings(monkeypatch):
+    for name in ("MINIJEV_ENV_FILE", "MINIJEV_CALIBRATION_DIR", "MINIJEV_DATA_DIR"):
+        monkeypatch.setenv(name, "/tmp/x")
+    Settings.load()  # must not raise "unknown settings"
