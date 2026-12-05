@@ -4,7 +4,7 @@ astral-codex owns model storage (`~/AI-Models`), model names (`config.yaml`) and
 holds the weight loading, LoRA training and adapters beside its readout logic. The user wants the model layer in
 astral-codex and the surrounding logic to stay in minijev.
 
-**Status: proposal only. No code is moved. It needs the user's approval (the user decides; a peer session cannot).**
+**Status: decisions made by the user on 2026-12-04 (below). No code is moved yet.**
 
 ## What Changes (proposed)
 
@@ -14,12 +14,14 @@ astral-codex and the surrounding logic to stay in minijev.
 - minijev loads the engine with `MINIJEV_ENGINE=astral_models:load_engine` and a uv path source.
 - Requires `add-engine-seam`.
 
-## Open decisions
+## Decisions (user, 2026-12-04)
 
-1. Do the adapter experiments (E20 to E22) stay in minijev and import the engine through the loader?
-2. Packed mode needs a local forward pass. May minijev's research core then depend on the model package?
-3. Keep the `torch==2.2.2` and Python 3.12 pins?
-4. Is the shipped `poc/minijev.env` pointed at LM Studio, or at local weights?
+1. The adapter experiments (E20 to E22) stay in minijev and get their engine through the loader. Accepted.
+2. minijev's research core MAY depend on the model package, through `MINIJEV_ENGINE` only. Accepted.
+3. The `torch==2.2.2` and Python 3.12 pins stay. Accepted (the user does not expect them to matter).
+4. The shipped `poc/minijev.env` stays on local weights; LM Studio settings go in `poc/minijev.lmstudio.env`. Accepted.
+5. The sessions share the work: the minijev session owns the minijev side (this change, docs, experiments, pages,
+   tests); the astral-codex session owns `astral-codex/models/`. Merge branches before any move.
 
 ## Risks (Inferred, from the minijev session)
 

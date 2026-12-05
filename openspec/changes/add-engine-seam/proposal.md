@@ -28,6 +28,6 @@ Built before this change was written (2026-12-04, branch `engine-seam`). This fi
 ## Impact
 
 - `src/minijev/{engine,engine_api,loader,remote,fake,generation,judge,settings,cli,__init__}.py`,
-  `src/minijev/api/server.py`, `poc/tests/test_seam.py`, `poc/minijev.env`, `README.md`.
-- `poc/minijev.env` on the branch points at LM Studio (`MINIJEV_BACKEND=remote`, `MINIJEV_MODEL=qwen3-coder-30b`). The
-  code default stays `local`. The shipped file is a default for everyone: **the user decides whether to merge it**.
+  `src/minijev/api/server.py`, `poc/tests/test_seam.py`, `poc/minijev.lmstudio.env`, `README.md`.
+- The shipped `poc/minijev.env` stays on local weights (decided by the user, 2026-12-04: LM Studio as a shipped default
+  is not needed). `poc/minijev.lmstudio.env` holds the LM Studio settings; start with `MINIJEV_ENV_FILE`.

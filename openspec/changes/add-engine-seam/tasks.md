@@ -15,4 +15,4 @@
 - [x] 3.1 `poc/tests/test_seam.py` (6 tests, no model); the 93 fast tests still pass
 - [x] 3.2 Live: `ask`, the CLI, and the three 501 endpoints against LM Studio
 - [ ] 3.3 Model-marked tests with local weights (needs the weights; not downloaded)
-- [ ] 3.4 The user decides whether the shipped `poc/minijev.env` stays on LM Studio
+- [x] 3.4 Shipped `poc/minijev.env` stays local; LM Studio settings are in `poc/minijev.lmstudio.env` (user decision)
