@@ -28,6 +28,7 @@ class Settings:
     """
 
     model: str = MODEL
+    engine: str = "minijev.loader:default_engine"  # module:callable that returns an engine (loader.py)
     backend: str = "local"  # "local": transformers in this process; "remote": an OpenAI-style server (remote.py)
     base_url: str = "http://lmstudio.localhost/v1"  # remote backend: the server's /v1 URL
     parallel: int = 2  # remote backend: requests in flight (match the server's prediction slots)

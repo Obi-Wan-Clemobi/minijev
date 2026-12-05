@@ -29,7 +29,8 @@ from transformers import DynamicCache
 
 from .. import flows
 from ..engine import Engine, StateCache
-from ..remote import load_engine
+from ..engine_api import NeedsLocalModel, require_local
+from ..loader import load_engine
 from ..fixtures import GDPR_QUESTIONS, JEV_DOC_CASES, SHOES, gdpr_state
 from ..generation import generate, generate_logprobs, match_option, options_text, parse_json, same_format_run
 from ..judge import ask, branches_for, validate, with_modes
@@ -44,6 +45,13 @@ FLOWS = Path(os.environ.get("MINIJEV_FLOWS_DIR", Path.cwd() / "flows"))  # templ
 MODELS = ["Qwen/Qwen2.5-0.5B-Instruct", "Qwen/Qwen2.5-1.5B-Instruct"]
 
 app = FastAPI(title="minijev", version="0.1")
+
+
+@app.exception_handler(NeedsLocalModel)
+def _needs_local(request, exc):  # generation baselines and LoRA need weights: a remote engine has none
+    return Response(json.dumps({"detail": str(exc)}), status_code=501, media_type="application/json")
+
+
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -129,6 +137,7 @@ def v1_tree(req: Req):
     s = settings_for(req.settings)
     body = checked(req, s)
     e = engine()
+    require_local(e, "the tree view")
     prefix = e.prefix_ids(body["state"])
     branches, heads, start = [], [], len(prefix)
     for qid, q in body["questions"].items():
@@ -182,6 +191,7 @@ def v1_compare(req: CompareReq):
     body = checked(Req(state=req.state, questions=qs), settings_for({}))
     qs = {qid: {k: v for k, v in q.items() if k != "choice_mode"} for qid, q in body["questions"].items()}
     e, state = engine(), body["state"]
+    require_local(e, "the readout-vs-generation comparison")
     doc = state if isinstance(state, str) else json.dumps(state, indent=2, ensure_ascii=False)
     out = {}
     with _lock, torch.inference_mode():

@@ -47,6 +47,15 @@ Without Tilt, use two terminals:
 From the command line: `cd poc && uv run minijev ask "Hi, my card was charged twice" "Is this urgent?"`.
 The model and the calibration dials are set in `poc/minijev.env`.
 
+## Engines
+
+`ask()` takes an engine: any object that follows `src/minijev/engine_api.py` (`EngineAPI`). `judge.py` and `flows.py`
+use only that interface. `MINIJEV_ENGINE=module:callable` in `poc/minijev.env` chooses the engine. The default,
+`minijev.loader:default_engine`, uses `MINIJEV_BACKEND`: `local` loads the weights in this process, and `remote`
+reads the labels from an OpenAI-style server (`src/minijev/remote.py`, for LM Studio). `minijev.fake:load` is a fake
+engine for tests. The generation baselines, the tree view and LoRA need a local model: with a remote engine their
+endpoints return 501.
+
 ## The web app
 
 | Page | What you can do |

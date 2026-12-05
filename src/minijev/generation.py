@@ -10,6 +10,7 @@ import torch
 from transformers import DynamicCache
 
 from .engine import Engine
+from .engine_api import require_local
 from .judge import ask
 from .prompt import SYSTEM, render_inline
 from .settings import Settings
@@ -21,6 +22,7 @@ def options_text(criteria: dict) -> str:
 
 def generate(engine: Engine, user: str, max_new_tokens: int) -> dict:
     """A chat completion: greedy decoding with a KV cache, as any LLM API would do it."""
+    require_local(engine, "generation")
     ids = engine.tok.apply_chat_template([{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
                                          add_generation_prompt=True)
     x = torch.tensor([ids])
@@ -42,6 +44,7 @@ def generate_logprobs(engine: Engine, ids: list[int], cache: DynamicCache | None
     This is the same computation as a readout. With a cache that holds a prefix of ids, only the
     rest of ids is prefilled.
     """
+    require_local(engine, "generation")
     x = torch.tensor([ids])
     out = engine.model.generate(x, attention_mask=torch.ones_like(x), past_key_values=cache, max_new_tokens=1,
                                 do_sample=False, temperature=None, top_p=None, top_k=None, repetition_penalty=1.0,
@@ -58,6 +61,7 @@ def generate_batched(engine: Engine, prefix: list[int], suffixes: list[list[int]
     left-padded (between the prefix and the suffix), and the pads are masked out. Each decode
     step then produces one token for every row with one load of the weights.
     """
+    require_local(engine, "generation")
     rows, p, width = len(suffixes), len(prefix), max(map(len, suffixes))
     cache = DynamicCache()
     engine.model(torch.tensor([prefix]), past_key_values=cache, use_cache=True, logits_to_keep=1)
@@ -294,6 +298,7 @@ class StructuredWriter:
 @torch.inference_mode()
 def generate_structured(engine: Engine, prompt: str, qs: dict) -> dict:
     """The model writes minijev's response JSON with the format enforced. Returns the parsed JSON and the cost."""
+    require_local(engine, "generation")
     t0 = time.perf_counter()
     w = StructuredWriter(engine, prompt)
     out: dict = {}
@@ -328,6 +333,7 @@ def generate_structured(engine: Engine, prompt: str, qs: dict) -> dict:
 
 def same_format_run(engine: Engine, body: dict, settings: Settings | None = None, mode: str = "packed") -> dict:
     """One request two ways: minijev's readout, and the same model writing minijev's response JSON itself."""
+    require_local(engine, "generation")
     doc = body["state"] if isinstance(body["state"], str) else json.dumps(body["state"], indent=2, ensure_ascii=False)
     prompt, shape = same_format_prompt(doc, body["questions"])
     budget = int(len(engine.tok.encode(json.dumps(shape))) * 1.5) + 24  # room for every digit, and a little more

@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import torch
 
-from .engine import Branch, StateCache
+from .engine_api import Branch, StateCache
 from .prompt import LETTERS, NO, SYSTEM, YES, render
 from .settings import Settings
 
@@ -33,6 +33,8 @@ class _Text:
 
 
 class RemoteEngine:
+    supports_local = False  # no weights here: the generation baselines and LoRA are not available
+
     def __init__(self, model: str | None = None, base_url: str | None = None, parallel: int | None = None):
         s = Settings.load()
         self.name = model or s.model
@@ -84,12 +86,3 @@ class RemoteEngine:
         with ThreadPoolExecutor(self.parallel) as pool:
             rows = list(pool.map(self._one, texts))
         return torch.tensor(rows, dtype=torch.float32)
-
-
-def load_engine(model: str | None = None, **kw):
-    """Engine() for backend=local, RemoteEngine() for backend=remote (MINIJEV_BACKEND in minijev.env)."""
-    s = Settings.load()
-    if s.backend == "remote":
-        return RemoteEngine(model)
-    from .engine import Engine
-    return Engine(model, **kw)

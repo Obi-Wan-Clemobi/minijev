@@ -62,7 +62,7 @@ def main(argv: list[str] | None = None) -> None:
         req = {"state": args.state, "questions": {"q": q}}
 
     from .judge import ask
-    from .remote import load_engine
+    from .loader import load_engine
     engine = load_engine(args.model)
     json.dump(ask(engine, req), sys.stdout, indent=2)
     print()

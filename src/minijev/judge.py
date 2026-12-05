@@ -6,7 +6,7 @@ import math
 import time
 from dataclasses import replace
 
-from .engine import Branch, Engine, groups
+from .engine_api import Branch, EngineAPI as Engine, groups
 from .primitives import answer, class_logits, rounded, softmax
 from .prompt import LETTERS, choice_block, noul_block, proposal_block, render, render_inline, score_listwise_block
 from .settings import Settings

@@ -5,7 +5,7 @@
     ask(engine, {"state": "…", "questions": {"q": {"type": "noul", "instructions": "…?"}}})
 """
 
-from .engine import MODES, Branch, Engine
+from .engine_api import MODES, Branch
 from .judge import ask, branches_for, raw_scores, validate, with_modes
 from .primitives import answer, choice_confidence, class_logits, rounded, score_confidence, softmax
 from .prompt import (CONTENT_FREE_STATE, LETTERS, NO, SYSTEM, YES, choice_block, noul_block, proposal_block, render,
@@ -17,3 +17,10 @@ __all__ = ["MODES", "Branch", "Engine", "ask", "branches_for", "raw_scores", "va
            "LETTERS", "NO", "SYSTEM", "YES", "choice_block", "noul_block", "proposal_block", "render", "render_inline",
            "score_listwise_block", "template_fingerprint", "CALIBRATION_DIR", "MODEL", "SETTINGS_FILE", "Settings"]
 __version__ = "0.1.0"
+
+
+def __getattr__(name):  # Engine pulls in torch and transformers: load it only when asked for
+    if name == "Engine":
+        from .engine import Engine
+        return Engine
+    raise AttributeError(name)
