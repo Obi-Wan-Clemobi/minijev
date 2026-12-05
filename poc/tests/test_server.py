@@ -4,7 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import minijev.api.server as server
-from minijev import MODEL, Engine, Settings, ask
+from conftest import make_engine
+from minijev import MODEL, Settings, ask
 
 pytestmark = pytest.mark.model
 
@@ -24,7 +25,7 @@ DEFAULTS = {**{f: getattr(Settings(), f) for f in ("temp_noul", "temp_choice", "
 
 @pytest.fixture(scope="module")
 def client():
-    server._engine = Engine(MODEL, attn="eager", threads=6)  # fixed model: ignore minijev.env
+    server._engine = make_engine(MODEL, attn="eager", threads=6)  # fixed model: ignore minijev.env
     return TestClient(server.app)
 
 

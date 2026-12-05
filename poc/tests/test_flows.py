@@ -110,10 +110,11 @@ def test_check_warns_about_unreachable_steps_and_open_answers():
 
 @pytest.mark.model
 def test_tool_selection_end_to_end():
-    from minijev import MODEL, Engine
+    from conftest import make_engine
+    from minijev import MODEL
     from minijev.judge import ask
     from minijev.settings import Settings
-    engine = Engine(MODEL, attn="eager", threads=6)
+    engine = make_engine(MODEL, attn="eager", threads=6)
     out = list(run(load("tool-selection"), "find all TODO comments in Python files",
                    lambda req: ask(engine, req, settings=Settings())))
     end = out[-1]
@@ -341,12 +342,12 @@ def test_try_examples_counts_hits_and_distinct_answers():
 def test_templates_answer_their_examples(name):
     """With the app's model (minijev.env), each template gets most expected answers right, and its first step does not
     give every request the same answer."""
-    from minijev.engine import Engine
+    from conftest import make_engine
     from minijev.flows import try_examples
     from minijev.judge import ask
     from minijev.settings import Settings
     s = Settings.load()
-    engine = Engine(s.model, attn="eager", threads=6)
+    engine = make_engine(s.model, attn="eager", threads=6)
     f = load(name)
     r = try_examples(f, lambda req: ask(engine, req, settings=s))
     assert r["distinct"][f.start] > 1, r

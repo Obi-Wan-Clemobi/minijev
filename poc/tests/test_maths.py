@@ -6,6 +6,7 @@ import pytest
 import torch
 
 from experiments import bootstrap_ci, parse_probs_lenient
+from minijev import tree
 from minijev import Engine, answer, choice_confidence, score_confidence, softmax
 
 
@@ -37,7 +38,7 @@ def test_answer_shapes():
 
 
 def test_pack_mask_and_positions():
-    pos, mask, last = Engine.pack(None, 3, [2, 1])
+    pos, mask, last = tree.pack(3, [2, 1])
     visible = (mask[0, 0] == 0).int().tolist()
     assert visible == [
         [1, 0, 0, 0, 0, 0],
