@@ -53,3 +53,43 @@ def test_path_variables_are_not_unknown_settings(monkeypatch):
     for name in ("MINIJEV_ENV_FILE", "MINIJEV_CALIBRATION_DIR", "MINIJEV_DATA_DIR"):
         monkeypatch.setenv(name, "/tmp/x")
     Settings.load()  # must not raise "unknown settings"
+
+
+def test_remote_engine_requests_do_not_hold_the_server_lock():
+    """A slow request on an engine without local weights must not block another request (Q14)."""
+    import threading
+    from fastapi.testclient import TestClient
+    import minijev.api.server as server
+
+    gate, started = threading.Event(), threading.Event()
+
+    class Slow(FakeEngine):
+        def readouts(self, prefix, branches, mode="packed"):
+            if not started.is_set():
+                started.set()
+                assert gate.wait(10), "the first request was never released"
+            return super().readouts(prefix, branches, mode)
+
+    old, server._engine = server._engine, Slow()
+    try:
+        client = TestClient(server.app)
+        first = threading.Thread(target=lambda: client.post("/v1/ask", json=NOUL))
+        first.start()
+        assert started.wait(10)
+        second = client.post("/v1/ask", json=NOUL)  # returns while the first request is still blocked
+        assert second.status_code == 200 and first.is_alive()
+        gate.set()
+        first.join(10)
+    finally:
+        gate.set()
+        server._engine = old
+
+
+def test_local_engine_requests_still_take_the_server_lock():
+    import minijev.api.server as server
+
+    class Local(FakeEngine):
+        supports_local = True
+
+    assert server.run_lock(Local()) is server._lock
+    assert server.run_lock(FakeEngine()) is not server._lock

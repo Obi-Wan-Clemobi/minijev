@@ -9,6 +9,7 @@ results/, calibration/, data/ and minijev.env are read from the current director
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import importlib
 import importlib.util
@@ -57,6 +58,13 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000", "http
 
 _lock = threading.RLock()  # re-entrant: engine() may load the model while the lock is held
 _engine: Engine | None = None
+
+
+def run_lock(e: Engine):
+    """The lock a request holds while it runs. A local engine runs one forward pass at a time: it shares the model and
+    the state cache. A remote engine holds no weights, so its requests take no lock and one slow request cannot block
+    another (the host queue of the model layer orders them)."""
+    return contextlib.nullcontext() if getattr(e, "supports_local", True) is False else _lock  # unknown: lock
 
 
 def cached(e: Engine) -> Engine:
@@ -113,8 +121,9 @@ def v1_ask(req: Req):
     """The Jev contract, plus raw logits so the page can re-score with new temperatures."""
     s = settings_for(req.settings)
     body = checked(req, s)
-    with _lock:
-        resp = ask(engine(), body, req.mode, settings=s, debug=True)
+    e = engine()
+    with run_lock(e):
+        resp = ask(e, body, req.mode, settings=s, debug=True)
     resp["settings"] = dataclasses.asdict(s)
     resp["questions"] = body["questions"]  # with modes filled in, so the page knows the branch layout
     return resp
@@ -262,8 +271,9 @@ def v1_same_format(req: Req):
     """minijev's readout vs the same model writing minijev's exact response as JSON. Same state, same questions."""
     s = settings_for(req.settings)
     body = checked(req, s)
-    with _lock:
-        return same_format_run(engine(), body, s, req.mode)
+    e = engine()
+    with run_lock(e):
+        return same_format_run(e, body, s, req.mode)
 
 
 @app.get("/v1/presets")
@@ -446,8 +456,9 @@ def v1_run_flow(req: FlowRun):
 
     def ask_one(body: dict) -> dict:
         body = checked(Req(state=body["state"], questions=body["questions"], mode=req.mode), s)
-        with _lock:  # one forward pass at a time; a model switch waits for the step
-            return ask(engine(), body, req.mode, settings=s)
+        e = engine()
+        with run_lock(e):  # a local engine: one forward pass at a time; a model switch waits for the step
+            return ask(e, body, req.mode, settings=s)
 
     def lines():
         try:
