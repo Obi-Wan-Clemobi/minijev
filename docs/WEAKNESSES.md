@@ -283,6 +283,6 @@ average gap between stated confidence and accuracy.
   `minijev ask` and `minijev serve` commands, and the API. The old and the new code give byte-identical logits (Measured).
 - **Open:** the last response is lost when a page reloads; the Docker build is not tested (the Docker daemon was not
   running); the Compare page asks every question as a Choice.
-- **Open (2026-12-04):** the move of the packing and readout code to `tree.py` is checked by 102 fast tests only. The 27
-  model-marked tests did not run, because the weights are not on this machine. The byte-identical claim above covers the
-  earlier package move, not this one (Measured: tests; Inferred: the extracted code is a direct copy).
+- **Measured (2026-12-04), Qwen2.5-0.5B-Instruct, one request of 3 questions:** the logits of `Engine` and of the
+  astral-codex `LocalEngine` are identical (maximum difference 0.0) in the naive, kv and packed modes. 24 of the 27 model-marked tests
+  pass. The 3 template tests fail because they need Qwen2.5-1.5B (the app model), which is not on this machine.
