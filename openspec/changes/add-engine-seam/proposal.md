@@ -10,7 +10,7 @@ workflow runner in astral-codex needs minijev to read labels from LM Studio (`qw
   `engine.py` re-exports them, so old imports work.
 - **Engine entry point**: `MINIJEV_ENGINE=module:callable` chooses the engine (`loader.py`). The default keeps the
   `MINIJEV_BACKEND` switch (`local` or `remote`).
-- **Remote engine**: `remote.py` reads label log-probs from `/chat/completions` (top 20 logprobs, `max_tokens=1`).
+- **Remote engine** (moved to `astral-codex/models/` on 2026-12-04, change `split-model-layer`): it reads label log-probs from `/chat/completions` (top 20 logprobs, `max_tokens=1`).
 - **Local-only guard**: engines have `supports_local`. Generation, `/v1/tree`, `/v1/compare` and `/v1/same_format`
   return 501 for an engine without weights.
 - **Fake engine**: `fake.py` runs `ask()` with no model, for tests.

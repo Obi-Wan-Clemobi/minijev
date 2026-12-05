@@ -31,9 +31,6 @@ class Settings:
 
     model: str = MODEL
     engine: str = "minijev.loader:default_engine"  # module:callable that returns an engine (loader.py)
-    backend: str = "local"  # "local": transformers in this process; "remote": an OpenAI-style server (remote.py)
-    base_url: str = "http://lmstudio.localhost/v1"  # remote backend: the server's /v1 URL
-    parallel: int = 2  # remote backend: requests in flight (match the server's prediction slots)
     threads: int = 6
     attn: str = "eager"  # or "sdpa"
     calibration: str = "none"  # "fitted": use calibration/<model>.json; "none": raw probabilities
@@ -78,7 +75,6 @@ class Settings:
 
     def with_calibration(self) -> "Settings":
         """Load calibration/<model>.json when calibration="fitted"; check every dial."""
-        assert self.backend in ("local", "remote"), f"MINIJEV_BACKEND={self.backend!r}"
         assert self.calibration in ("none", "fitted"), f"MINIJEV_CALIBRATION={self.calibration!r}"
         assert self.choice_mode in ("listwise", "pointwise", "averaged", "selected"), f"MINIJEV_CHOICE_MODE={self.choice_mode!r}"
         assert self.score_mode in ("listwise", "pointwise"), f"MINIJEV_SCORE_MODE={self.score_mode!r}"

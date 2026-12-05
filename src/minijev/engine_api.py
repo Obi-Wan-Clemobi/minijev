@@ -1,5 +1,5 @@
 """The engine interface. An engine turns a prefix and branches into label log-probs. judge.py and flows.py use only
-this module, so they run with any engine: the local transformers Engine, RemoteEngine (LM Studio), or a fake.
+this module, so they run with any engine: the local transformers Engine, an engine from the model layer (for example LM Studio), or a fake.
 
 Engines are chosen by loader.load_engine (MINIJEV_ENGINE=module:callable).
 """

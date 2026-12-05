@@ -51,8 +51,9 @@ The model and the calibration dials are set in `poc/minijev.env`.
 
 `ask()` takes an engine: any object that follows `src/minijev/engine_api.py` (`EngineAPI`). `judge.py` and `flows.py`
 use only that interface. `MINIJEV_ENGINE=module:callable` in `poc/minijev.env` chooses the engine. The default,
-`minijev.loader:default_engine`, uses `MINIJEV_BACKEND`: `local` loads the weights in this process, and `remote`
-reads the labels from an OpenAI-style server (`src/minijev/remote.py`, for LM Studio). `poc/minijev.lmstudio.env` sets the remote backend for LM Studio: run with `MINIJEV_ENV_FILE=minijev.lmstudio.env`. `minijev.fake:load` is a fake
+`minijev.loader:default_engine`, loads the weights in this process. The LM Studio engine lives in the astral-codex model layer
+(`astral-codex/models/`): `poc/minijev.lmstudio.env` sets `MINIJEV_ENGINE=astral_models:load_engine`, and you run with
+`PYTHONPATH=~/Code/astral-codex/models MINIJEV_ENV_FILE=minijev.lmstudio.env`. `minijev.fake:load` is a fake
 engine for tests. The generation baselines, the tree view and LoRA need a local model: with a remote engine their
 endpoints return 501.
 

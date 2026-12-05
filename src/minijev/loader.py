@@ -1,5 +1,6 @@
 """Choose an engine. MINIJEV_ENGINE=module:callable names a function that takes (model=None, **kw) and returns an
-engine (see engine_api.EngineAPI). The default switches on MINIJEV_BACKEND: local weights or a remote server."""
+engine (see engine_api.EngineAPI). The default is the local transformers Engine. Other engines, such as the LM Studio
+engine, come from the astral-codex model layer: MINIJEV_ENGINE=astral_models:load_engine."""
 
 from __future__ import annotations
 
@@ -9,9 +10,6 @@ from .settings import Settings
 
 
 def default_engine(model: str | None = None, **kw):
-    if Settings.load().backend == "remote":
-        from .remote import RemoteEngine
-        return RemoteEngine(model)
     from .engine import Engine
     return Engine(model, **kw)
 
