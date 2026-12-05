@@ -15,6 +15,8 @@ def default_engine(model: str | None = None, **kw):
 
 
 def load_engine(model: str | None = None, **kw):
-    module, _, attr = Settings.load().engine.partition(":")
-    assert module and attr, f"MINIJEV_ENGINE must be module:callable, not {Settings.load().engine!r}"
-    return getattr(importlib.import_module(module), attr)(model, **kw)
+    """The model and the attn and threads dials come from the settings unless the caller gives them."""
+    s = Settings.load()
+    module, _, attr = s.engine.partition(":")
+    assert module and attr, f"MINIJEV_ENGINE must be module:callable, not {s.engine!r}"
+    return getattr(importlib.import_module(module), attr)(model or s.model, **{"attn": s.attn, "threads": s.threads, **kw})
