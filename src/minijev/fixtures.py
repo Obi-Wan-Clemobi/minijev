@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from .engine import Engine
+    from .engine_api import EngineAPI as Engine
 
 DATA = Path(os.environ.get("MINIJEV_DATA_DIR", Path.cwd() / "data"))
 

@@ -28,7 +28,7 @@ from pydantic import ValidationError
 from transformers import DynamicCache
 
 from .. import flows
-from ..engine import Engine, StateCache
+from ..engine_api import EngineAPI as Engine, StateCache
 from ..engine_api import NeedsLocalModel, require_local
 from ..loader import load_engine
 from ..fixtures import GDPR_QUESTIONS, JEV_DOC_CASES, SHOES, gdpr_state

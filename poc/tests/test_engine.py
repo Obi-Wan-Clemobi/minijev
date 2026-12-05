@@ -119,7 +119,7 @@ def test_pack_tree_mask(engine):
 @pytest.mark.parametrize("mode", ["kv", "packed"])
 def test_state_cache_keeps_the_logits(engine, mode):
     # Task 4.2: a state from the cache gives the same logits as a state prefilled again.
-    from minijev.engine import StateCache
+    from minijev.engine_api import StateCache
     req = {"state": STATE, "questions": SHARED}
     plain = raw_scores(engine, req, mode, share_question=True)[0]
     engine.state_cache = StateCache(4)
@@ -134,7 +134,7 @@ def test_state_cache_keeps_the_logits(engine, mode):
 
 
 def test_state_cache_evicts_the_oldest():
-    from minijev.engine import StateCache
+    from minijev.engine_api import StateCache
     c = StateCache(2)
     for k in [(1,), (2,), (1,), (3,)]:  # (1,) is used again, so (2,) is the oldest when (3,) arrives
         if c.get(k) is None:

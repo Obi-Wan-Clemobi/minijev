@@ -9,7 +9,7 @@ import time
 import torch
 from transformers import DynamicCache
 
-from .engine import Engine
+from .engine_api import LocalEngineAPI
 from .engine_api import require_local
 from .judge import ask
 from .prompt import SYSTEM, render_inline
@@ -20,7 +20,7 @@ def options_text(criteria: dict) -> str:
     return "\n".join(f"- {k}: {d}" if d is not None else f"- {k}" for k, d in criteria.items())
 
 
-def generate(engine: Engine, user: str, max_new_tokens: int) -> dict:
+def generate(engine: LocalEngineAPI, user: str, max_new_tokens: int) -> dict:
     """A chat completion: greedy decoding with a KV cache, as any LLM API would do it."""
     require_local(engine, "generation")
     ids = engine.tok.apply_chat_template([{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
@@ -38,7 +38,7 @@ def generate(engine: Engine, user: str, max_new_tokens: int) -> dict:
 
 
 @torch.inference_mode()
-def generate_logprobs(engine: Engine, ids: list[int], cache: DynamicCache | None = None) -> torch.Tensor:
+def generate_logprobs(engine: LocalEngineAPI, ids: list[int], cache: DynamicCache | None = None) -> torch.Tensor:
     """What an LLM API with logprobs returns: generate one token, keep the next-token log-probs.
 
     This is the same computation as a readout. With a cache that holds a prefix of ids, only the
@@ -54,7 +54,7 @@ def generate_logprobs(engine: Engine, ids: list[int], cache: DynamicCache | None
 
 
 @torch.inference_mode()
-def generate_batched(engine: Engine, prefix: list[int], suffixes: list[list[int]], max_new_tokens: int) -> list[list[int]]:
+def generate_batched(engine: LocalEngineAPI, prefix: list[int], suffixes: list[list[int]], max_new_tokens: int) -> list[list[int]]:
     """Greedy generation for all suffixes at once, as a serving stack batches concurrent requests.
 
     The prefix is prefilled once and its KV cache is copied to every row. Each suffix is
@@ -247,7 +247,7 @@ class StructuredWriter:
     tokens: the digits of a number, or the tokens of one of the option names. So the reply is always valid.
     """
 
-    def __init__(self, engine: Engine, prompt: str):
+    def __init__(self, engine: LocalEngineAPI, prompt: str):
         self.e, self.cache, self.text, self.decided, self.forced = engine, DynamicCache(), "", 0, 0
         ids = engine.tok.apply_chat_template([{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
                                              add_generation_prompt=True)
@@ -296,7 +296,7 @@ class StructuredWriter:
 
 
 @torch.inference_mode()
-def generate_structured(engine: Engine, prompt: str, qs: dict) -> dict:
+def generate_structured(engine: LocalEngineAPI, prompt: str, qs: dict) -> dict:
     """The model writes minijev's response JSON with the format enforced. Returns the parsed JSON and the cost."""
     require_local(engine, "generation")
     t0 = time.perf_counter()
@@ -331,7 +331,7 @@ def generate_structured(engine: Engine, prompt: str, qs: dict) -> dict:
             "forced_tokens": w.forced, "prompt_tokens": w.prompt_tokens}
 
 
-def same_format_run(engine: Engine, body: dict, settings: Settings | None = None, mode: str = "packed") -> dict:
+def same_format_run(engine: LocalEngineAPI, body: dict, settings: Settings | None = None, mode: str = "packed") -> dict:
     """One request two ways: minijev's readout, and the same model writing minijev's response JSON itself."""
     require_local(engine, "generation")
     doc = body["state"] if isinstance(body["state"], str) else json.dumps(body["state"], indent=2, ensure_ascii=False)

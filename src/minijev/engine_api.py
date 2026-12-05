@@ -97,3 +97,13 @@ class EngineAPI(Protocol):
 
     def readouts(self, prefix: list, branches: list[Branch], mode: str = "packed"):
         """Log-probs [n_branches, vocab] at the end of every branch."""
+
+
+class LocalEngineAPI(EngineAPI, Protocol):
+    """An engine that holds the weights in this process (supports_local is true). The generation baselines, LoRA
+    training and the experiments use these attributes. `model` is a Hugging Face causal LM; `adapter` is the merged
+    LoRA directory or None, and `adapter_sha256` is the hash of its weights."""
+
+    model: object
+    adapter: str | None
+    adapter_sha256: str | None

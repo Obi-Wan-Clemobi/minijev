@@ -40,7 +40,8 @@ from transformers import DynamicCache
 from minijev.calibrate import (bootstrap_ci, cross_fit, cross_fit_multiclass, fit_affine, fit_bias_temperature,
                                fit_temperature_multiclass, logit, multiclass_metrics, nll, nll_multi, sigmoid,
                                softmax_list)
-from minijev.engine import MODES, Branch, Engine
+from minijev.engine_api import MODES, Branch, LocalEngineAPI
+from minijev.loader import load_engine
 from minijev.fixtures import (AG_OPTIONS, AG_QUESTION, SST5_LEVELS, SST5_QUESTION, GDPR_JEV, GDPR_QUESTIONS, JEV_DOC_CASES,
                               SHOES, SUPPORT_TICKET, fetch, gdpr_state, gdpr_text)
 from minijev.generation import (generate, generate_batched, generate_logprobs,
@@ -182,7 +183,7 @@ def tracked(q: dict, a: dict) -> float:
     return a["score"] / (len(q["criteria"]) - 1)
 
 
-def full_answers(engine: Engine, req: dict, mode: str) -> tuple[dict, dict, float]:
+def full_answers(engine: LocalEngineAPI, req: dict, mode: str) -> tuple[dict, dict, float]:
     t0 = time.perf_counter()
     raw, usage = raw_scores(engine, req, mode)
     dt = time.perf_counter() - t0
@@ -197,7 +198,7 @@ def max_logit_gap(a: dict, b: dict) -> float:
 # Experiments
 
 
-def demo(engine: Engine) -> dict:
+def demo(engine: LocalEngineAPI) -> dict:
     req = {
         "model": "minijev-latest",
         "state": "Hi, my Stripe integration has failed for 3 days. Losing sales. Help ASAP.",
@@ -217,7 +218,7 @@ def demo(engine: Engine) -> dict:
     return {"request": req, "response": resp, "max_logit_gap_vs_naive": gaps}
 
 
-def tree(engine: Engine, n_tokens: int = 1000) -> dict:
+def tree(engine: LocalEngineAPI, n_tokens: int = 1000) -> dict:
     state = gdpr_state(engine, n_tokens)
     req = {"state": state, "questions": GDPR_QUESTIONS}
     results = {m: full_answers(engine, req, m) for m in MODES}
@@ -242,7 +243,7 @@ def tree(engine: Engine, n_tokens: int = 1000) -> dict:
             "seconds": {m: results[m][2] for m in MODES}, "rows": rows}
 
 
-def latency(engine: Engine, lengths=(250, 1000), counts=(1, 4, 13), repeats: int = 5) -> dict:
+def latency(engine: LocalEngineAPI, lengths=(250, 1000), counts=(1, 4, 13), repeats: int = 5) -> dict:
     """E3: latency vs question count, with improved timing measurement (warm-up + rotation + median + IQR)."""
     keys = list(GDPR_QUESTIONS)
     out = []
@@ -282,7 +283,7 @@ def latency(engine: Engine, lengths=(250, 1000), counts=(1, 4, 13), repeats: int
             "rotation_pattern": "each mode runs every round; the mode order shifts each round (ABC, BCA, CAB, ...)"}
 
 
-def jevdocs(engine: Engine) -> dict:
+def jevdocs(engine: LocalEngineAPI) -> dict:
     """Our answers on Jev's documented inputs, raw and with contextual calibration (cc).
 
     cc (Zhao et al. 2021): also run the question on a content-free state and subtract those
@@ -331,7 +332,7 @@ def jevdocs(engine: Engine) -> dict:
     return {"summary": summary, "rows": rows}
 
 
-def permutation(engine: Engine) -> dict:
+def permutation(engine: LocalEngineAPI) -> dict:
     """E4: rotate the option order of every documented Choice and see how far the answer moves.
 
     Listwise letter labels carry position/label bias (Zheng et al. 2024). Pointwise judging is
@@ -388,7 +389,7 @@ def ag_news(n: int, seed: int = 0, verify: bool = True) -> list[dict]:
 
 
 @torch.inference_mode()
-def decode_cost(engine: Engine, context: int = 600, steps: int = 20, repeats: int = 5) -> dict:
+def decode_cost(engine: LocalEngineAPI, context: int = 600, steps: int = 20, repeats: int = 5) -> dict:
     """Prefill and decode cost per token, measured directly at one fixed context length.
 
     Prefill: one pass over `context` tokens. Decode: `steps` single-token passes on top of that
@@ -449,7 +450,7 @@ def mean_ci(xs: list[float]) -> dict:
     return {"mean_s": statistics.mean(xs), "mean_s_ci95": bootstrap_ci(xs, statistics.mean)}
 
 
-def llm_vs_minijev(engine: Engine, n: int = 120, n_json: int = 60) -> dict:
+def llm_vs_minijev(engine: LocalEngineAPI, n: int = 120, n_json: int = 60) -> dict:
     """E10. JSON-with-probabilities is slow to generate, so it runs on the first n_json items only."""
     keys = list(AG_OPTIONS)
     q = {"type": "choice", "instructions": AG_QUESTION, "criteria": AG_OPTIONS}
@@ -563,7 +564,7 @@ def as_choice(q: dict) -> dict:
     return q
 
 
-def fan_out(engine: Engine, state_tokens: int, counts=(1, 4, 13), repeats: int = 3) -> list[dict]:
+def fan_out(engine: LocalEngineAPI, state_tokens: int, counts=(1, 4, 13), repeats: int = 3) -> list[dict]:
     """Many questions about one state: six ways to answer them, each timed `repeats` times (median reported)."""
     state = gdpr_state(engine, state_tokens)
     doc = json.dumps(state, indent=2, ensure_ascii=False)
@@ -762,13 +763,13 @@ def binary_metrics(z: list[float], y: list[int]) -> dict:
     }
 
 
-def prompt_fingerprint(engine: Engine) -> str:
+def prompt_fingerprint(engine: LocalEngineAPI) -> str:
     """A hash of every fixed prompt piece: system line, chat template split, and the Noul block."""
     probe = noul_block({"instructions": "\x00"})
     return hashlib.sha1("\x01".join([SYSTEM, engine._head, engine._tail, probe]).encode()).hexdigest()[:12]
 
 
-def calibration(engine: Engine, n: int = 400) -> dict:
+def calibration(engine: LocalEngineAPI, n: int = 400) -> dict:
     # Model outputs are cached before any fitting, so changing the analysis never costs a rerun.
     # The cache is reused only if the model, n and every prompt piece are unchanged; else the model runs again.
     key = {"model": engine.name, "n": n, "prompt_sha1": prompt_fingerprint(engine)}
@@ -845,7 +846,7 @@ def multiclass_entry(probs: list[list[float]], y: list[int], seconds: list[float
     return {**m, "n": len(y), "parse_failures": fails, **mean_ci(seconds), "output_tokens": out_tokens, "has_probs": has_probs}
 
 
-def quality(engine: Engine, n_boolq: int = 500, n_ag: int = 300) -> dict:
+def quality(engine: LocalEngineAPI, n_boolq: int = 500, n_ag: int = 300) -> dict:
     """E11. BoolQ (yes/no) and AG News (4 topics), each question answered four ways by the same model:
     readout; readout with 2-fold temperature scaling; the model writes its answer; the model writes a probability.
     Unparsed replies count as wrong, and get an uninformative probability (0.5, or uniform) for ECE and Brier.
@@ -942,7 +943,7 @@ def quality(engine: Engine, n_boolq: int = 500, n_ag: int = 300) -> dict:
     return {"tasks": out}
 
 
-def same_format(engine: Engine, repeats: int = 5) -> dict:
+def same_format(engine: LocalEngineAPI, repeats: int = 5) -> dict:
     """E12: the same request answered as minijev's JSON, read out vs written by the same model.
 
     Uses improved timing measurement: warm-up + median + IQR over 5 runs.
@@ -990,7 +991,7 @@ def same_format(engine: Engine, repeats: int = 5) -> dict:
 # E13: the order flaw. A listwise Choice can prefer a letter position over the content. Three fixes, measured.
 
 
-def order_bias(engine: Engine, n: int = 300, orders_per_item: int = 4, seed: int = 0) -> dict:
+def order_bias(engine: LocalEngineAPI, n: int = 300, orders_per_item: int = 4, seed: int = 0) -> dict:
     """E13: AG News, each article asked in several option orders (the original plus random shuffles).
 
     One packed pass per (article, order) holds three questions: listwise (1 branch), averaged over every rotation
@@ -1074,12 +1075,12 @@ CALIBRATION = HERE / "calibration"
 CHOICE_MODES = ("listwise", "averaged", "pointwise")
 
 
-def readout_dir(engine: Engine) -> Path:
+def readout_dir(engine: LocalEngineAPI) -> Path:
     name = tag(engine.name).lstrip('-') or 'Qwen2.5-0.5B-Instruct'
     return RESULTS / "readouts" / (f"{name}-lora-{engine.adapter_sha256[:8]}" if engine.adapter else name)
 
 
-def readout_cache(engine: Engine, dataset: str, split: str) -> list[dict]:
+def readout_cache(engine: LocalEngineAPI, dataset: str, split: str) -> list[dict]:
     """Raw readout logits for one split, cached. A readout never uses the labels, so computing it for val and test
     is not tuning on them. The cache is keyed by model, prompt fingerprint and splits file."""
     import data
@@ -1119,7 +1120,7 @@ def readout_cache(engine: Engine, dataset: str, split: str) -> list[dict]:
     return items
 
 
-def heldout(engine: Engine) -> dict:
+def heldout(engine: LocalEngineAPI) -> dict:
     """E14. Fit on train, select on val, report on test. Writes calibration/<model>.json with its provenance."""
     import data
     data.ACCESS.clear()
@@ -1209,7 +1210,7 @@ TEMPLATE_PARTS = {
 }
 
 
-def template_sensitivity(engine: Engine, n: int = 200) -> dict:
+def template_sensitivity(engine: LocalEngineAPI, n: int = 200) -> dict:
     import itertools
 
     import data
@@ -1314,7 +1315,7 @@ def ordinal_metrics(probs: list[list[float]], y: list[int]) -> dict:
             "mean_level_predicted": sum(pred) / n, "confusion": conf}
 
 
-def score_readouts(engine: Engine, split: str) -> list[dict]:
+def score_readouts(engine: LocalEngineAPI, split: str) -> list[dict]:
     """Raw Score logits of every SST-5 item in one split, for each variant. Cached like readout_cache()."""
     import data
     q = {"type": "score", "instructions": SST5_QUESTION, "criteria": SST5_LEVELS}
@@ -1339,7 +1340,7 @@ def score_readouts(engine: Engine, split: str) -> list[dict]:
     return items
 
 
-def contrastive_levels(engine: Engine) -> dict:
+def contrastive_levels(engine: LocalEngineAPI) -> dict:
     import data
     # A temperature per variant, fitted on train: a flatter distribution alone lowers the NLL, so the variants are
     # compared after calibration, as E14 compares Choice modes.
@@ -1398,7 +1399,7 @@ def negated(question: str) -> str:
     return f"Is the answer to the following question No? {question}"
 
 
-def opposite_readouts(engine: Engine, split: str) -> list[dict]:
+def opposite_readouts(engine: LocalEngineAPI, split: str) -> list[dict]:
     import data
     key = {"model": engine.name, "prompt_sha1": prompt_fingerprint(engine), "splits_sha256": data.splits_fingerprint(),
            "negated": negated("\x00")}
@@ -1437,7 +1438,7 @@ def opposite_metrics(items: list[dict]) -> dict:
             "combined": pick(binary_metrics(z(combined), y)), "n": len(y)}
 
 
-def opposite_pairs(engine: Engine) -> dict:
+def opposite_pairs(engine: LocalEngineAPI) -> dict:
     import data
     with data.tuning():
         val = opposite_metrics(opposite_readouts(engine, "val"))
@@ -1468,7 +1469,7 @@ CASE_TO_LIBRARY = {"noul: human agent": "wants_human", "noul: urgency": "urgent"
                    "noul: refund": "refund_request", "noul: refund (jaggedness)": "refund_request"}
 
 
-def criteria_ablation(engine: Engine) -> dict:
+def criteria_ablation(engine: LocalEngineAPI) -> dict:
     from minijev.criteria import LIBRARY
     rows = []
     for label, state, q, jev in JEV_DOC_CASES:
@@ -1501,7 +1502,7 @@ NEEDLES = [
 ]
 
 
-def needle(engine: Engine, lengths=(1000, 2000, 4000, 8000), positions=(0.05, 0.5, 0.95)) -> dict:
+def needle(engine: LocalEngineAPI, lengths=(1000, 2000, 4000, 8000), positions=(0.05, 0.5, 0.95)) -> dict:
     ids = engine.tok.encode(gdpr_text(), add_special_tokens=False)
     assert len(ids) >= max(lengths), f"the article has {len(ids)} tokens"
     rows = []
@@ -1545,7 +1546,7 @@ def needle(engine: Engine, lengths=(1000, 2000, 4000, 8000), positions=(0.05, 0.
 # model and the adapter answer the same held-out items. Raw test numbers are the main comparison. Each model also gets
 # temperatures fitted on val (the adapter has seen train, so train would flatter it). Order flips: every AG News test
 # item in all 4 rotations of its option order, listwise.
-def rotation_readouts(engine: Engine) -> list[dict]:
+def rotation_readouts(engine: LocalEngineAPI) -> list[dict]:
     """AG News test, listwise, in the 4 rotations of the per-item order: one packed pass per item, 4 branches."""
     import data
     key = {"model": engine.name, "adapter_sha256": engine.adapter_sha256, "prompt_sha1": prompt_fingerprint(engine),
@@ -1590,12 +1591,12 @@ def paired_delta(a: list[float], b: list[float]) -> dict:
     return {"mean": statistics.mean(d), "ci95": bootstrap_ci(d, statistics.mean)}
 
 
-def lora(engine: Engine) -> dict:
+def lora(engine: LocalEngineAPI) -> dict:
     """E20. engine carries the adapter (--adapter); the base model is loaded next to it."""
     import data
     assert engine.adapter, "run with --adapter adapters/<model>/epoch-<n>"
     data.ACCESS.clear()
-    base = Engine(engine.name, attn=engine.model.config._attn_implementation)
+    base = load_engine(engine.name, attn=engine.model.config._attn_implementation)
     models = {"base": base, "lora": engine}
     out: dict = {"adapter": engine.adapter, "adapter_sha256": engine.adapter_sha256}
     per_item: dict = {}
@@ -1663,7 +1664,7 @@ def lora(engine: Engine) -> dict:
     return out
 
 
-def transfer(engine: Engine) -> dict:
+def transfer(engine: LocalEngineAPI) -> dict:
     """E21 and E22: base model against an adapter on SST-5 Scores (test) and the documented Jev cases (agreement with
     Jev, not accuracy). engine carries the adapter.
     E21, the E20 adapter (BoolQ + AG News): SST-5 is a task it was not trained on; temperatures are fitted on SST-5 train.
@@ -1675,7 +1676,7 @@ def transfer(engine: Engine) -> dict:
     task = json.loads(log.read_text()).get("task", "mixed") if log.exists() else "mixed"
     fit_split = "val" if task == "sst5" else "train"
     data.ACCESS.clear()
-    base = Engine(engine.name, attn=engine.model.config._attn_implementation)
+    base = load_engine(engine.name, attn=engine.model.config._attn_implementation)
     models = {"base": base, "lora": engine}
     variants = ("pointwise", "listwise")
     out: dict = {"adapter": engine.adapter, "adapter_sha256": engine.adapter_sha256, "adapter_task": task}
@@ -1771,7 +1772,7 @@ def main() -> None:
 
     if args.adapter and args.name not in ADAPTER_EXPERIMENTS:
         ap.error(f"--adapter is for {', '.join(ADAPTER_EXPERIMENTS)} only (the other experiments' caches do not key on it)")
-    engine = Engine(args.model, attn=args.attn, adapter=args.adapter)
+    engine = load_engine(args.model, attn=args.attn, adapter=args.adapter)
     RESULTS.mkdir(exist_ok=True)
     for name in [n for n in EXPERIMENTS if n not in ADAPTER_EXPERIMENTS] if args.name == "all" else [args.name]:
         print(f"\n=== {name} ({args.model}) ===", flush=True)

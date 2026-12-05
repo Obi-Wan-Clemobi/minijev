@@ -1,12 +1,13 @@
 """Task 4.2: time a request with the state cache off, and on (a hit), interleaved. Median of 7."""
 import json, statistics, time
-from minijev import Engine, raw_scores
-from minijev.engine import StateCache
+from minijev import raw_scores
+from minijev.loader import load_engine
+from minijev.engine_api import StateCache
 from minijev.fixtures import GDPR_QUESTIONS, SUPPORT_TICKET, gdpr_state
 from minijev.judge import with_modes
 from minijev.settings import Settings
 
-e = Engine("Qwen/Qwen2.5-0.5B-Instruct", attn="eager", threads=6)
+e = load_engine("Qwen/Qwen2.5-0.5B-Instruct", attn="eager", threads=6)
 s = Settings(score_mode="pointwise", choice_mode="listwise")
 fix = lambda r: {**r, "questions": {k: with_modes(q, s) for k, q in r["questions"].items()}}
 cases = {"support ticket (3 questions)": fix(SUPPORT_TICKET)}

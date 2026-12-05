@@ -93,8 +93,8 @@ def choose_threshold(curve: list[dict], target: float = TARGET_ACCURACY, min_kep
 
 
 def load_engine(model: str | None = None):
-    from ..engine import Engine
-    return Engine(model) if model else Engine()
+    from ..loader import load_engine as make_engine
+    return make_engine(model)
 
 
 def baselines(version: str, names: list[str], model: str | None = None, paths: Paths | None = None,
@@ -215,7 +215,7 @@ def compare(version: str, name: str, adapter: str, paths: Paths | None = None, a
     - the hand-off threshold is chosen on val and applied to test;
     - for work_kind, the ladder (kind, then tool) is compared with flat next_tool on tool groups;
     - results per project (threat T4)."""
-    from ..engine import Engine
+    from ..loader import load_engine as make_engine
     paths = paths or Paths()
     folder = paths.out / "results"
     folder.mkdir(exist_ok=True)
@@ -239,7 +239,7 @@ def compare(version: str, name: str, adapter: str, paths: Paths | None = None, a
     probs = {"prior": [p_prior] * len(test), "previous_call": [cond(r) for r in test]}
     val_probs = {"previous_call": [cond(r) for r in val]}
     out = {"version": version, "fold": fold, "question": name, "attn": attn, "n_test": len(test), "models": {}}
-    for label, engine in (("base", Engine(attn=attn)), ("adapter", Engine(adapter=adapter, attn=attn))):
+    for label, engine in (("base", make_engine(attn=attn)), ("adapter", make_engine(adapter=adapter, attn=attn))):
         z_val = [readout(engine, q, r["text"]) for r in val]
         z_test = [readout(engine, q, r["text"]) for r in test]
         temp, bias = fit_bias_temperature(z_val, y_val)

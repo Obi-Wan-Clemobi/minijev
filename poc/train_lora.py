@@ -38,7 +38,8 @@ from pathlib import Path
 import torch
 
 import data
-from minijev.engine import Engine
+from minijev.engine_api import LocalEngineAPI
+from minijev.loader import load_engine
 from minijev.fixtures import AG_OPTIONS, AG_QUESTION, SST5_LEVELS, SST5_QUESTION
 from minijev.prompt import choice_block, noul_block, score_listwise_block
 from minijev.settings import MODEL
@@ -62,7 +63,7 @@ def choice_question(order: list[int]) -> dict:
     return {"type": "choice", "instructions": AG_QUESTION, "criteria": {keys[j]: AG_OPTIONS[keys[j]] for j in order}}
 
 
-def example(engine: Engine, kind: str, r: dict, order: list[int] | None = None) -> dict:
+def example(engine: LocalEngineAPI, kind: str, r: dict, order: list[int] | None = None) -> dict:
     """Token ids (state and question tokenized separately, as at inference), label classes and the target class."""
     if kind.startswith("sessions-"):
         from minijev.sessions import QUESTIONS
@@ -80,18 +81,18 @@ def example(engine: Engine, kind: str, r: dict, order: list[int] | None = None) 
             "classes": engine.letters[:len(order)], "target": order.index(r["y"]), "kind": kind}
 
 
-def class_logits(engine: Engine, ex: dict) -> torch.Tensor:
+def class_logits(engine: LocalEngineAPI, ex: dict) -> torch.Tensor:
     """The readout's class logits for one example, with gradients when the model is in training."""
     logits = engine.model(torch.tensor([ex["ids"]]), logits_to_keep=1).logits[0, -1].float()
     lp = torch.log_softmax(logits, -1)
     return torch.stack([torch.logsumexp(lp[ids], 0) for ids in ex["classes"]])
 
 
-def loss_of(engine: Engine, ex: dict) -> torch.Tensor:
+def loss_of(engine: LocalEngineAPI, ex: dict) -> torch.Tensor:
     return -torch.log_softmax(class_logits(engine, ex), -1)[ex["target"]]
 
 
-def train_stream(engine: Engine, epoch: int, orders: int, task: str = "mixed") -> list[dict]:
+def train_stream(engine: LocalEngineAPI, epoch: int, orders: int, task: str = "mixed") -> list[dict]:
     """With task "sst5": every SST-5 train item once, shuffled. Otherwise: One epoch: every BoolQ train item once, every AG News train item in `orders` fresh random orders, mixed.
     The order RNG is seeded by epoch and item, independent of the per-item orders the test readouts use."""
     rng = random.Random(f"{HYPER['seed']}-epoch-{epoch}")
@@ -118,7 +119,7 @@ def target_balance(stream: list[dict]) -> dict:
 
 
 @torch.no_grad()
-def val_nll(engine: Engine, task: str = "mixed") -> dict:
+def val_nll(engine: LocalEngineAPI, task: str = "mixed") -> dict:
     """Mean log loss on val (BoolQ Noul; AG News listwise in the per-item order the E14 readouts use), or on SST-5
     val (listwise Score) for task "sst5"."""
     engine.model.eval()
@@ -149,9 +150,9 @@ def sessions_split(task: str, split: str) -> list[dict]:
     return load_split(task.removeprefix("sessions-"), split, SESSIONS_VERSION[0], fold=SESSIONS_FOLD[0])
 
 
-def lora_engine(model: str, attn: str, threads: int) -> Engine:
+def lora_engine(model: str, attn: str, threads: int) -> LocalEngineAPI:
     from peft import LoraConfig, get_peft_model
-    engine = Engine(model, attn=attn, threads=threads)
+    engine = load_engine(model, attn=attn, threads=threads)
     cfg = LoraConfig(r=HYPER["rank"], lora_alpha=HYPER["alpha"], lora_dropout=HYPER["dropout"],
                      target_modules=HYPER["target_modules"], task_type="CAUSAL_LM")
     engine.model = get_peft_model(engine.model, cfg)
@@ -160,7 +161,7 @@ def lora_engine(model: str, attn: str, threads: int) -> Engine:
 
 def parity(args) -> None:
     """The training forward (no adapter) gives the same class logits as the cached E14 readouts."""
-    engine = Engine(args.model, attn=args.attn, threads=args.threads)
+    engine = load_engine(args.model, attn=args.attn, threads=args.threads)
     run = args.model.split("/")[-1]
     cache = {d: json.loads((HERE / "results" / "readouts" / run / f"{d}_train.json").read_text())["items"]
              for d in ("boolq", "ag_news")}
