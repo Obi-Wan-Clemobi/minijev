@@ -4,7 +4,7 @@ astral-codex owns model storage (`~/AI-Models`), model names (`config.yaml`) and
 holds the weight loading, LoRA training and adapters beside its readout logic. The user wants the model layer in
 astral-codex and the surrounding logic to stay in minijev.
 
-**Status: decisions made by the user on 2026-12-04 (below). No code is moved yet.**
+**Status: done 2026-12-04 (see tasks.md). The model layer lives in `astral-codex/models/`; `Engine` stays in minijev as the local default.**
 
 ## What Changes (proposed)
 

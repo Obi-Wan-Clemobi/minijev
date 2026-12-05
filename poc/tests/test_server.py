@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import minijev.api.server as server
-from conftest import make_engine
+from conftest import make_engine, need_local, tol
 from minijev import MODEL, Settings, ask
 
 pytestmark = pytest.mark.model
@@ -34,7 +34,7 @@ def test_ask_matches_poc(client):
     assert r.status_code == 200, r.text
     direct = ask(server._engine, REQ, settings=Settings(), debug=True)
     for qid in REQ["questions"]:
-        assert r.json()["debug"]["raw"][qid]["logits"] == pytest.approx(direct["debug"]["raw"][qid]["logits"], abs=1e-4)
+        assert r.json()["debug"]["raw"][qid]["logits"] == pytest.approx(direct["debug"]["raw"][qid]["logits"], abs=tol(server._engine, 1e-4))
     assert r.json()["usage"]["output_tokens"] == 0
 
 
@@ -46,6 +46,7 @@ def test_settings_change_the_answer_not_the_logits(client):
 
 
 def test_tree_layout_adds_up(client):
+    need_local(server._engine, "the tree view")
     t = client.post("/v1/tree", json={**REQ, "settings": DEFAULTS}).json()
     assert len(t["branches"]) == 1 + 1 + 4  # Noul, listwise Choice, 4 Score levels
     n = t["prefix"]["length"]
@@ -68,6 +69,7 @@ def test_bad_requests_are_400(client):
 
 
 def test_compare_readout_equals_logprobs(client):
+    need_local(server._engine, "the comparison with generation")
     r = client.post("/v1/compare", json={**REQ, "methods": ["readout", "logprobs_cached"]}).json()
     assert r["methods"]["logprobs_cached"]["agrees_with_readout"] == 1.0
     assert r["methods"]["readout"]["output_tokens"] == 0
@@ -81,6 +83,7 @@ def test_presets_and_results(client):
 
 
 def test_same_format_returns_both_sides(client):
+    need_local(server._engine, "generation")
     r = client.post("/v1/same_format", json={**REQ, "settings": DEFAULTS}).json()
     assert r["readout"]["output_tokens"] == 0 and r["written"]["output_tokens"] > 0
     assert set(r["compare"]) == set(REQ["questions"])
@@ -91,7 +94,7 @@ def test_same_format_returns_both_sides(client):
 
 def test_calibration_endpoint(client):
     r = client.get("/v1/calibration").json()
-    assert r["model"] == MODEL and r["mode"] in ("fitted", "none")
+    assert r["model"] == server._engine.name and r["mode"] in ("fitted", "none")
 
 
 def test_health_reports_the_state_cache(client):

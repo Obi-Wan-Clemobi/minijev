@@ -5,7 +5,7 @@ import torch
 from transformers import DynamicCache
 
 from experiments import GDPR_QUESTIONS, as_choice, generate_batched, generate_logprobs
-from conftest import make_engine
+from conftest import make_engine, need_capability, need_local, tol
 from minijev import MODEL, MODES, choice_block, raw_scores
 
 pytestmark = pytest.mark.model
@@ -38,27 +38,29 @@ def test_labels_are_single_tokens(engine):
 def test_three_modes_agree(engine):
     req = {"state": STATE, "questions": QUESTIONS}
     raws = {m: raw_scores(engine, req, m)[0] for m in MODES}
-    assert gap(raws["naive"], raws["kv"]) < 1e-3
-    assert gap(raws["naive"], raws["packed"]) < 1e-3
+    assert gap(raws["naive"], raws["kv"]) < tol(engine)
+    assert gap(raws["naive"], raws["packed"]) < tol(engine)
 
 
 def test_batched_equals_single(engine):
     together = raw_scores(engine, {"state": STATE, "questions": QUESTIONS})[0]
     for qid, q in QUESTIONS.items():
         alone = raw_scores(engine, {"state": STATE, "questions": {qid: q}})[0]
-        assert gap({qid: together[qid]}, alone) < 1e-3
+        assert gap({qid: together[qid]}, alone) < tol(engine)
 
 
 def test_one_generated_token_with_logprobs_is_a_readout(engine):
+    need_local(engine, "generation")
     q = QUESTIONS["team"]
     prefix, suffix = engine.prefix_ids(STATE), engine.suffix_ids(choice_block(q))
     readout = raw_scores(engine, {"state": STATE, "questions": {"q": q}}, "kv")[0]["q"]["logits"]
     lp = generate_logprobs(engine, prefix + suffix)
     via_api = [torch.logsumexp(lp[ids], 0).item() for ids in engine.letters[:3]]
-    assert max(abs(a - b) for a, b in zip(readout, via_api)) < 1e-3
+    assert max(abs(a - b) for a, b in zip(readout, via_api)) < tol(engine)
 
 
 def test_batched_decode_matches_sequential_greedy(engine):
+    need_local(engine, "generation")
     prefix = engine.prefix_ids(STATE)
     qs = [as_choice(q) for q in list(GDPR_QUESTIONS.values())[:4]]
     suffixes = [engine.suffix_ids(choice_block(q)) for q in qs]  # different lengths: exercises the padding
@@ -86,7 +88,7 @@ def test_averaged_choice_ignores_the_option_order(engine):
         z = raw_scores(engine, {"state": state, "questions": {"q": qq}})[0]["q"]["logits"]
         probs.append({k: torch.tensor(v).exp().item() for k, v in zip(order, z)})
     for p in probs[1:]:
-        assert max(abs(p[k] - probs[0][k]) for k in keys) < 1e-4
+        assert max(abs(p[k] - probs[0][k]) for k in keys) < tol(engine, 1e-4)
 
 
 SHARED = {**QUESTIONS,
@@ -100,8 +102,9 @@ def test_shared_question_head_keeps_the_logits(engine, mode):
     req = {"state": STATE, "questions": SHARED}
     flat, flat_usage = raw_scores(engine, req, mode)
     tree, tree_usage = raw_scores(engine, req, mode, share_question=True)
-    assert gap(flat, tree) < 1e-3
-    assert tree_usage["input_tokens"] < flat_usage["input_tokens"]
+    assert gap(flat, tree) < tol(engine)
+    if getattr(engine, "token_ids", True):  # an engine whose ids are text pieces cannot share a head
+        assert tree_usage["input_tokens"] < flat_usage["input_tokens"]
 
 
 def test_pack_tree_mask(engine):
@@ -118,6 +121,7 @@ def test_pack_tree_mask(engine):
 
 @pytest.mark.parametrize("mode", ["kv", "packed"])
 def test_state_cache_keeps_the_logits(engine, mode):
+    need_capability(engine, "has_state_cache", "state cache")
     # Task 4.2: a state from the cache gives the same logits as a state prefilled again.
     from minijev.engine_api import StateCache
     req = {"state": STATE, "questions": SHARED}
@@ -129,7 +133,7 @@ def test_state_cache_keeps_the_logits(engine, mode):
         stats = engine.state_cache.stats()
     finally:
         engine.state_cache = StateCache(0)
-    assert gap(plain, first) < 1e-3 and gap(plain, second) < 1e-3
+    assert gap(plain, first) < tol(engine) and gap(plain, second) < tol(engine)
     assert (stats["hits"], stats["misses"], stats["entries"]) == (1, 1, 1)
 
 
@@ -143,6 +147,7 @@ def test_state_cache_evicts_the_oldest():
 
 
 def test_untrained_adapter_keeps_the_logits(engine, tmp_path):
+    need_local(engine, "a LoRA adapter")
     # A new LoRA adapter starts with B = 0, so merging it must not change a readout. Checks the --adapter load path.
     peft = pytest.importorskip("peft")  # uv group "train"
     model = peft.get_peft_model(make_engine(MODEL, attn="eager", threads=6).model,
@@ -150,4 +155,4 @@ def test_untrained_adapter_keeps_the_logits(engine, tmp_path):
     model.save_pretrained(tmp_path)
     tuned = make_engine(MODEL, attn="eager", threads=6, adapter=str(tmp_path))
     req = {"state": STATE, "questions": QUESTIONS}
-    assert tuned.adapter_sha256 and gap(raw_scores(engine, req)[0], raw_scores(tuned, req)[0]) < 1e-4
+    assert tuned.adapter_sha256 and gap(raw_scores(engine, req)[0], raw_scores(tuned, req)[0]) < tol(engine, 1e-4)
