@@ -3,7 +3,8 @@
 ### Requirement: minijev reaches the model layer only through the engine entry point
 
 Code in `src/minijev/` SHALL NOT import the model-layer package. The model layer SHALL be loaded through
-`MINIJEV_ENGINE=module:callable`. The model layer SHALL NOT import minijev code other than `minijev.engine_api` and `minijev.tree`.
+`MINIJEV_ENGINE=module:callable`. The model layer SHALL NOT import minijev code other than the contract modules `minijev.engine_api`,
+`minijev.tree` and `minijev.prompt`. minijev SHALL load the model layer by name and SHALL NOT import it.
 
 #### Scenario: Import check
 - **WHEN** `minijev.judge` and `minijev.loader` are imported with the model-layer package installed
@@ -26,4 +27,14 @@ experiments SHALL stay in minijev.
 
 #### Scenario: Import check
 - **WHEN** `minijev.tree` is imported
+- **THEN** `transformers` is not in `sys.modules`
+
+### Requirement: The contract modules do not need transformers
+
+`minijev.engine_api`, `minijev.prompt` and `minijev.tree` SHALL NOT import `transformers`. Importing the `minijev`
+package imports torch (through `minijev.primitives`); the model layer needs torch anyway. A change to the public names
+of a contract module SHALL raise the `minijev` version.
+
+#### Scenario: Import check
+- **WHEN** `minijev.engine_api`, `minijev.prompt` and `minijev.tree` are imported
 - **THEN** `transformers` is not in `sys.modules`

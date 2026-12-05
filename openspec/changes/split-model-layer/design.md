@@ -17,3 +17,10 @@ import `minijev.engine_api` and `minijev.tree`.
 ## Rejected
 
 - Copy the mechanism into the model layer. Two copies of the mask logic can drift, and the logic is the core result.
+
+## Amendment (2026-12-04): the contract modules
+
+The model engines also need `minijev.prompt` (the label words, the system text and `render`), so the model layer MAY
+import it. The rule is the plugin rule of astral-codex D10: the host (minijev) defines the contract, the plugin
+(`astral_models`) imports only the contract modules, and the host loads the plugin by name and never imports it.
+When minijev has released versions, `astral_models` pins a released `minijev`, not a path.
