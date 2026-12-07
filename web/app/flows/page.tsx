@@ -10,7 +10,7 @@ import { DoneNode, EscalateNode, StepNode } from "@/components/flows/Nodes";
 import { RunTrace } from "@/components/flows/RunTrace";
 import { StepEditor } from "@/components/flows/StepEditor";
 import { Tip } from "@/components/Tip";
-import { API, api, type FlowCheck } from "@/lib/api";
+import { api, astralToken, FLOWS_BACKEND, setAstralToken, type FlowCheck } from "@/lib/api";
 import {
   addStep, connect, type Decision, DONE, emptyFlow, type Flow, isOwn, moveStep, parseLines, removeEdge, removeStep, TERMINALS,
   type RunEnd, type RunEvent, type StepType, toEdges, toNodes,
@@ -49,6 +49,9 @@ function Builder() {
   const [measured, setMeasured] = useState<Record<string, { width: number; height: number }>>({});
   const [dragging, setDragging] = useState<Record<string, { x: number; y: number }>>({});
   const fileRef = useRef<HTMLInputElement>(null);
+  const tokenRef = useRef<HTMLInputElement>(null);   // the astral token: kept in sessionStorage only
+  const [tick, setTick] = useState(0);       // a new value reloads the templates and the saved flows
+  useEffect(() => { if (tokenRef.current) tokenRef.current.value = astralToken(); }, []);
 
   const clearRun = () => { setDecisions([]); setEnd(null); setRunning(null); };
   const setFlow = useCallback((f: Flow) => { setFlowRaw(f); setEnd(null); }, []);
@@ -64,7 +67,7 @@ function Builder() {
       refit();
     }).catch((e) => setNote(e.message));
     api.flows().then(setSaved).catch(() => {});
-  }, [refit]);
+  }, [refit, tick]);
 
   useEffect(() => { // keep a draft in this browser, and check the flow on the server (errors block a run)
     try { if (Object.keys(flow.steps).length) localStorage.setItem(DRAFT, JSON.stringify(flow)); } catch { /* storage off */ }
@@ -109,8 +112,11 @@ function Builder() {
     setSelected(null);
     setRunning(flow.start);
     try {
-      const r = await fetch(`${API}/v1/flows/run`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ flow, query }) });
-      if (!r.ok || !r.body) throw new Error((await r.json().catch(() => ({})))?.detail ?? `${r.status}`);
+      const r = await api.runFlow(flow, query);
+      if (!r.ok || !r.body) {
+        const b = await r.json().catch(() => ({}));
+        throw new Error(r.status === 401 ? "astral refused the token: paste the token of the current start" : b?.detail ?? b?.error ?? `${r.status}`);
+      }
       const reader = r.body.getReader(), dec = new TextDecoder();
       let buf = "", ended = false;
       for (;;) {
@@ -118,7 +124,7 @@ function Builder() {
         if (done) break;
         const [events, tail] = parseLines(buf + dec.decode(value, { stream: true }));
         buf = tail;
-        events.forEach((e: RunEvent) => {
+        events.map((e: RunEvent) => api.runEvent(e, flow)).forEach((e: RunEvent) => {
           if (e.event === "decision") {
             setDecisions((ds) => [...ds, e]);
             if (isOwn(e)) setRunning(e.next && !TERMINALS.includes(e.next) ? e.next : null);   // fan-out answers keep it
@@ -188,6 +194,14 @@ function Builder() {
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) importFlow(f); e.target.value = ""; }} />
         <Tip k="smSave" />
+        {FLOWS_BACKEND === "astral" && (
+          <span className="flex items-center gap-1.5">
+            <input type="password" className="h-8 px-2 rounded-md border border-line bg-bg text-[13px] w-[180px]" placeholder="astral token" aria-label="astral token"
+              autoComplete="off" ref={tokenRef} onChange={(e) => setAstralToken(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { setNote(null); setTick((t) => t + 1); } }} />
+            <button className={btn} onClick={() => { setNote(null); setTick((t) => t + 1); }}>Connect</button>
+          </span>
+        )}
         {note && <span className="text-xs text-muted">{note}</span>}
       </div>
 
