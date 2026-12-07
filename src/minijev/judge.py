@@ -33,10 +33,10 @@ def label_of(a: dict) -> str:
 
 
 def minimal_answer(a: dict, unsure_below: float | None, logprobs: bool) -> dict:
-    """Frozen fields: type, label, confidence, unsure, and (only when asked for) probabilities."""
+    """Frozen fields: type, label, confidence, unsure, and (only when asked for) probabilities. Both numbers are unrounded."""
     conf = confidence_of(a)
     unsure = unsure_below is not None and conf < unsure_below
-    out = {"type": a["type"], "label": UNSURE if unsure else label_of(a), "confidence": round(conf, 4),
+    out = {"type": a["type"], "label": UNSURE if unsure else label_of(a), "confidence": float(conf),
            "unsure": unsure}
     if logprobs:
         if a["type"] == "noul":

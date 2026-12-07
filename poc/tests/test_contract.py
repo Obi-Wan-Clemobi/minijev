@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 import minijev.api.server as server
 from minijev import ask
+from minijev.judge import confidence_of
 from minijev.fake import FakeEngine
 from minijev.settings import Settings
 from minijev.step import decide
@@ -124,3 +125,15 @@ def test_score_label_rounds_half_up(score, level):
     from minijev.judge import label_of
     legend = {"0": "calm", "1": "annoyed", "2": "angry"}
     assert label_of({"type": "score", "score": score, "legend": legend}) == level
+
+
+def test_minimal_confidence_and_probabilities_are_unrounded():
+    """An arrow at a threshold must not be shifted: the minimal confidence is the exact value of the full response."""
+    full = ask(FakeEngine(), REQ, settings=RAW, debug=True)
+    mini = ask(FakeEngine(), REQ, settings=RAW, minimal=True, logprobs=True)
+    for qid in QS:
+        assert mini["answers"][qid]["confidence"] == confidence_of(full["answers"][qid])
+    p = mini["answers"]["urgent"]["probabilities"]["yes"]
+    assert mini["answers"]["urgent"]["confidence"] == abs(2 * p - 1) != round(abs(2 * p - 1), 4)
+    c = mini["answers"]["urgent"]["confidence"]  # the threshold equals the confidence: not unsure (unsure only below it)
+    assert ask(FakeEngine(), REQ, settings=RAW, minimal=True, unsure_below=c)["answers"]["urgent"]["unsure"] is False

@@ -39,6 +39,7 @@ Each answer: `type`, `label`, `confidence` (0 to 1), `unsure` (bool), and `proba
 - Choice: label is the option with the highest probability. probabilities {option: p} give the ranking (sort in the caller).
 - Score: label is the level name nearest the expected level. probabilities {level name: p}. The expected level is NOT returned.
   Index of the level = position of the label in `criteria` order. The rounding is half up, floor(x + 0.5), as in flows.outcome.
+- `probabilities` and `confidence` of the minimal response are unrounded (the contract; an arrow at a threshold is not shifted).
 - `unsure_below=C`: label becomes `unsure` and `unsure` is true when confidence < C. The caller needs an arrow for `unsure`.
 - No `raw`, no P(yes) float, no debug. `usage.input_tokens` is the cost per request.
 Not in the response: `ms` per step (time the call), the state, the question text with "Decided so far" (the caller builds the instructions).
