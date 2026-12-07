@@ -25,3 +25,7 @@
 - [x] 4.1 Add "fan-out step" and "hand-off" to the CLAUDE.md glossary, and define them in the flow docs
 - [ ] 4.2 Follow-up: when a step is removed, or its answers change, update the options_from maps that use it (check()
       already reports the mismatch)
+
+## Removed (2026-12-07)
+
+- [x] `src/minijev/flows.py`, `poc/tests/test_flows.py`, the `/v1/flows` endpoints, `poc/flows/` and the State machine page were removed from minijev (one commit; `git revert` restores them). The flow model and run loop live in astral-codex (`framework/src/astral/flows.py`, 3 templates in `framework/examples/flows/`, `astral serve`). Before the removal the three templates were checked equal to `astral.flows.from_minijev` of minijev's files, and astral's 290 tests passed. minijev kept `judge.ask`, `minijev.step.decide` and the frozen contract.

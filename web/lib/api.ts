@@ -1,36 +1,6 @@
-import { eventFromAstral, fromAstral, toAstral, type AstralFlow } from "./astralFlow";
-import type { Flow, RunEvent } from "./flow";
 import type { AskResponse, Fitted, Preset, Req, Settings } from "./types";
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-// The State machine page talks to the minijev flow endpoints or to `astral serve`: NEXT_PUBLIC_FLOWS_BACKEND=minijev|astral.
-export const FLOWS_BACKEND: "minijev" | "astral" = process.env.NEXT_PUBLIC_FLOWS_BACKEND === "astral" ? "astral" : "minijev";
-export const ASTRAL = process.env.NEXT_PUBLIC_ASTRAL_URL ?? "http://127.0.0.1:8787";
-const TOKEN_KEY = "astral-token"; // sessionStorage only: never the URL or localStorage
-export const astralToken = (): string => { try { return sessionStorage.getItem(TOKEN_KEY) ?? ""; } catch { return ""; } };
-export const setAstralToken = (t: string) => { try { sessionStorage.setItem(TOKEN_KEY, t.trim()); } catch { /* storage off */ } };
-
-function astralHeaders(): Record<string, string> {
-  const token = astralToken();
-  if (!token) throw new Error("Paste the token that `astral serve` printed");
-  return { "content-type": "application/json", "X-Astral-Token": token };
-}
-
-async function callAstral<T>(path: string, init?: RequestInit): Promise<T> {
-  let r: Response;
-  try {
-    r = await fetch(ASTRAL + path, { ...init, headers: { ...astralHeaders(), ...init?.headers } });
-  } catch (e) {
-    if (e instanceof Error && e.message.startsWith("Paste")) throw e;
-    throw new Error(`Cannot reach astral serve at ${ASTRAL}. Start it, then paste its token.`);
-  }
-  if (!r.ok) {
-    const body = (await r.json().catch(() => ({}))) as { error?: string };
-    throw new Error(r.status === 401 ? "astral refused the token: paste the token of the current start" : body.error ?? `${r.status} ${r.statusText}`);
-  }
-  return r.status === 204 ? (undefined as T) : (r.json() as Promise<T>);
-}
-
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let r: Response;
   try {
@@ -59,35 +29,6 @@ export const api = {
   model: () => call<{ model: string; available: string[] }>("/v1/model"),
   calibration: () => call<{ model: string; mode: string; fitted: Fitted | null; selected_choice_mode: string | null }>("/v1/calibration"),
   setModel: (name: string) => call<{ model: string }>("/v1/model", post({ name })),
-  flowTemplates: (): Promise<Flow[]> => FLOWS_BACKEND === "astral"
-    ? callAstral<AstralFlow[]>("/v1/flows/templates").then((ts) => ts.flatMap((t) => { try { return [fromAstral(t)]; } catch { return []; } }))
-    : call<Flow[]>("/v1/flows/templates"),
-  flows: () => FLOWS_BACKEND === "astral"
-    ? callAstral<{ id: string; name: string; saved: string }[]>("/v1/flows").then((fs) => fs.map((f) => ({ ...f, saved: f.saved.slice(0, 16).replace("T", " ") })))   // "2026-12-07 20:53"
-    : call<{ id: string; name: string; saved: string }[]>("/v1/flows"),
-  flow: (id: string): Promise<Flow> => FLOWS_BACKEND === "astral"
-    ? callAstral<AstralFlow>(`/v1/flows/${encodeURIComponent(id)}`).then(fromAstral)
-    : call<Flow>(`/v1/flows/${encodeURIComponent(id)}`),
-  saveFlow: (flow: Flow) => FLOWS_BACKEND === "astral"
-    ? callAstral<FlowCheck & { id: string }>("/v1/flows", post(toAstral(flow)))
-    : call<FlowCheck & { id: string }>("/v1/flows", post(flow)),
-  checkFlow: (flow: Flow) => FLOWS_BACKEND === "astral"
-    ? callAstral<FlowCheck>("/v1/flows/check", post(toAstral(flow)))
-    : call<FlowCheck>("/v1/flows/check", post(flow)),
-  deleteFlow: (id: string) => FLOWS_BACKEND === "astral"
-    ? callAstral<void>(`/v1/flows/${encodeURIComponent(id)}`, { method: "DELETE" })
-    : fetch(`${API}/v1/flows/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  /** Start a run: the response streams JSON lines. Use `runEvent` on each parsed event. */
-  runFlow: async (flow: Flow, query: string): Promise<Response> => FLOWS_BACKEND === "astral"
-    ? fetch(`${ASTRAL}/v1/flows/run`, { method: "POST", headers: astralHeaders(), body: JSON.stringify({ flow: toAstral(flow), query }) })
-    : fetch(`${API}/v1/flows/run`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ flow, query }) }),
-  runEvent: (e: RunEvent, flow: Flow): RunEvent => (FLOWS_BACKEND === "astral" ? eventFromAstral(e, flow) : e),
-};
-
-export type FlowCheck = {
-  errors: { step: string | null; message: string }[]; warnings: { step: string | null; message: string }[];
-  // astral only: what a local worker does, what Claude does, and the work outside the flow that Claude keeps
-  offloaded?: { step: string; spell: string }[]; claude?: { step: string; name: string; instructions: string }[]; keeps?: string[];
 };
 
 export type TreeBranch = {

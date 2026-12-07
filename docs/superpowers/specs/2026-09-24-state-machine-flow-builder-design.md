@@ -1,3 +1,5 @@
+> **Superseded (2026-12-07).** The flow executor, the `/v1/flows` endpoints and the page were removed from minijev. Flows live in astral-codex (`astral serve`). This file is the record of the first design.
+
 # State Machine Flow Builder for minijev
 
 *Design specification - 2026-09-24*

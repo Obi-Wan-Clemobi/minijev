@@ -68,7 +68,7 @@ def report(probs: list[list[float]], labels: list[int]) -> dict:
 
 
 def confidence(p: list[float]) -> float:
-    """The confidence of a decision: (p_max - 1/k) / (1 - 1/k), 0 for a uniform guess, 1 for certainty (as in flows)."""
+    """The confidence of a decision: (p_max - 1/k) / (1 - 1/k), 0 for a uniform guess, 1 for certainty (as in the astral flow rules)."""
     k = len(p)
     return (max(p) - 1 / k) / (1 - 1 / k)
 

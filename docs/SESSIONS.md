@@ -93,7 +93,7 @@ model labels into a test split that you report as ground truth.
 
 The questions form a ladder: first predict what the agent does (`next_tool`, `bash_kind`), then the outcome
 (`will_fail`), then the decision before the agent acts (`needs_approval`). You can chain these questions into a flow
-on the State machine page of the web app.
+in astral-codex (`astral serve`).
 
 ### Rules for a state
 

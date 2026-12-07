@@ -4,6 +4,8 @@ minijev is a small, local, open re-creation of the *idea* behind TypeSafe's Jev:
 probabilistic decisions out. It runs a small open model (Qwen2.5, 0.5B or 1.5B parameters) on a laptop CPU. It is a
 learning project: we built it to understand the mechanism and to measure it. It is not a copy of Jev.
 
+Flows (chains of questions that use minijev as the decision backend) live in astral-codex (`astral serve`), not here.
+
 ## Objectives
 
 1. **Understand the mechanism.** A normal LLM generates its answer token by token, and code parses the text. minijev
@@ -49,8 +51,8 @@ The model and the calibration dials are set in `poc/minijev.env`.
 
 ## Engines
 
-`ask()` takes an engine: any object that follows `src/minijev/engine_api.py` (`EngineAPI`). `judge.py` and `flows.py`
-use only that interface. `MINIJEV_ENGINE=module:callable` in `poc/minijev.env` chooses the engine. The default,
+`ask()` takes an engine: any object that follows `src/minijev/engine_api.py` (`EngineAPI`). `judge.py` uses only that
+interface. `MINIJEV_ENGINE=module:callable` in `poc/minijev.env` chooses the engine. The default,
 `minijev.loader:default_engine`, loads the weights in this process. The LM Studio engine lives in the astral-codex model layer
 (`astral-codex/models/`): `poc/minijev.lmstudio.env` sets `MINIJEV_ENGINE=astral_models:load_engine`, and you run with
 `PYTHONPATH=~/Code/astral-codex/models MINIJEV_ENV_FILE=minijev.lmstudio.env`. `minijev.fake:load` is a fake
@@ -66,7 +68,6 @@ in another package can import `minijev.engine_api` and `minijev.tree`, and nothi
 |---|---|
 | Playground | Write a state and questions, run them, and turn the calibration dials. The dials change the answers at once, with no new model run. |
 | Compare | Compare a readout with the same model generating its answer: speed, format errors and quality. |
-| State machine | Chain questions into a flow: each answer picks the next step. Build it on a canvas, run it on a request, and watch each step decide. A **fan-out step** asks several independent questions in one forward pass; a **hand-off** ends the flow at ESCALATE, so that the large model makes the decision. |
 | Under the hood | See the prefix tree, the attention mask and the tokens of each branch. |
 | Findings | Charts of the measurements, from `poc/results/*.json`, including the LoRA fine-tune. |
 | Data | The data card, with its checks run again on each load. |
@@ -107,8 +108,7 @@ Each item lists its main measured result. The experiment numbers (E1–E22) matc
      model put the scale too high. On AG News, the E20 adapter beats the same control (0.873 against 0.805).
    - Result: fit the cheap correction first, and fine-tune only when a gain remains. A fine-tune did not help on
      the one other task we measured.
-7. **The State machine page.** Flows of steps, with confidence conditions on the arrows, 2 templates, save and reload,
-   and export and import. One step takes 0.6–1.4 s at 0.5B.
+7. **Flows moved.** Flows (chains of questions, with confidence conditions on the arrows) live in astral-codex (`astral serve`).
 
 [PLAN.md](PLAN.md) has the task tracker. It lists what is done and what is blocked: a Claude baseline needs an API key,
 and larger models need a GPU.
@@ -150,7 +150,7 @@ All commands run from `poc/`. Results go to `poc/results/`.
 | [docs/SESSIONS.md](docs/SESSIONS.md) | Train minijev on your own Claude Code sessions (`minijev sessions`) |
 | [docs/SESSIONS_METHOD.md](docs/SESSIONS_METHOD.md) | Session data: method, checks, measurements and threats to validity |
 | [PLAN.md](PLAN.md) | The implementation plan and task tracker |
-| [src/minijev/](src/minijev/) | The package, the HTTP API (`api/`) and the flow executor (`flows.py`) |
+| [src/minijev/](src/minijev/) | The package and the HTTP API (`api/`) |
 | [poc/](poc/) | Experiments, data, splits, results, calibration files, the LoRA adapter and flow templates |
 | [web/](web/) | The web app (Next.js) |
 | [CLAUDE.md](CLAUDE.md) | Writing rules and the glossary |

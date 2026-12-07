@@ -6,15 +6,14 @@
   `minijev.step.decide`, the CLI flags, the abstain measurements (0.5B and 1.5B) and W19 on 1.5B. Later commits are local.
 - minijev is the decision-model experiment: the scoring backend (`judge.ask`, engine, torch, calibration, `decide`).
   astral-codex drives models and providers as a workflow app ("spells"). The direction: flow logic moves to astral and a
-  `decide` spell calls minijev. `flows.py`, its tests and the web flow builder stay here until astral-codex posts its
-  proposal in `docs/proposals/`. The user said to follow the coordinator (`code-de`) and astral-codex for next steps.
+  `decide` spell calls minijev. `flows.py`, its tests, the flow endpoints and the web flow builder were removed on 2026-12-07
+  (step 5 of astral's migration; one commit, `git revert` restores them). The user said to follow the coordinator (`code-de`) and astral-codex for next steps.
 - The model layer is in `astral-codex/models/`. minijev loads it by name (`MINIJEV_ENGINE`) and never imports it (D10).
 
 ## Measured
 
-- 126 fast tests pass (`cd poc && HF_HUB_OFFLINE=1 uv run pytest -m "not model"`).
-- 27 of 27 model-marked tests pass on Qwen2.5-1.5B through `Engine` and through `LocalEngine`. 28 fast and 4 model flow
-  tests pass.
+- 98 fast tests pass (126 before the removal of the 28 flow tests) (`cd poc && HF_HUB_OFFLINE=1 uv run pytest -m "not model"`).
+- 23 model-marked tests pass on Qwen2.5-1.5B (27 before the removal of the 4 flow model tests) through `Engine` and through `LocalEngine`.
 - `Engine` and `LocalEngine` logits are identical (maximum difference 0.0) in naive, kv and packed modes on 0.5B and 1.5B.
 - Abstain at `unsure_below` 0.8, test split, uncalibrated: 1.5B BoolQ coverage 0.59, hit 0.881 (base 0.773); AG News
   coverage 0.95, hit 0.832 (base 0.820). `poc/results/abstain_bands*.json`.

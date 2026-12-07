@@ -1,7 +1,6 @@
 __pycache__/
 poc/adapters/*/state.pt
 poc/adapters/*.log
-poc/flows/definitions/
 .DS_Store
 /uv.lock
 .venv/
