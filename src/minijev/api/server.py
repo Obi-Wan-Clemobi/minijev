@@ -124,7 +124,10 @@ def v1_ask(req: Req):
     body = checked(req, s)
     e = engine()
     with run_lock(e):
-        resp = ask(e, body, req.mode, settings=s, debug=True)
+        resp = ask(e, body, req.mode, settings=s, debug=not req.minimal, minimal=req.minimal,
+                   unsure_below=req.unsure_below, logprobs=req.logprobs)
+    if req.minimal:
+        return resp
     resp["settings"] = dataclasses.asdict(s)
     resp["questions"] = body["questions"]  # with modes filled in, so the page knows the branch layout
     return resp
@@ -331,6 +334,7 @@ def v1_results():
     out["single_decision"] = {k: e10.get(k) for k in ("n", "single_decision", "generation_costs",
                                                         "label_vs_readout_agreement")}
     out["demo"] = load("demo.json")
+    out["abstain"] = load("abstain_bands.json")
     return out
 
 

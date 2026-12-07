@@ -135,6 +135,28 @@ export default function Findings() {
 
       <FineTune data={res[size].lora ?? null} size={size} />
 
+      {res.abstain && (
+        <section className="rounded-xl border border-line bg-card p-6 flex flex-col gap-3">
+          <div className="flex items-baseline justify-between flex-wrap gap-2">
+            <h2 className="text-[15px] font-semibold">Hit rate by confidence band · test split · {res.abstain.model.split("/")[1]}</h2>
+            <span className="text-xs text-muted">uncalibrated · one run · threshold chosen on val</span>
+          </div>
+          {([["boolq", "BoolQ · Noul"], ["ag_news", "AG News · Choice"]] as const).map(([ds, name]) => {
+            const t = res.abstain.splits.test[ds];
+            const top = t.thresholds.find((x: any) => x.unsure_below === 0.8);
+            return (
+              <div key={ds} className="flex flex-col gap-2">
+                <Bars rows={t.bands.filter((b: any) => b.n).map((b: any) => ({
+                  name: `${name} ${b.range[0].toFixed(1)}–${b.range[1].toFixed(1)}`, v: b.hit, label: `${Math.round(b.hit * 100)}% n=${b.n}`,
+                  tone: b.range[0] >= 0.8 ? "bg-accent" : "bg-gen" }))} />
+                <p className="text-xs text-muted leading-normal">n = {t.n}, accuracy {Math.round(t.accuracy * 100)}%. With unsure_below 0.8: answers {top.answered} ({Math.round(top.coverage * 100)}%), hit rate {Math.round(top.hit * 100)}%.</p>
+              </div>
+            );
+          })}
+          <p className="text-xs text-muted leading-normal">Only the top band orders cleanly. Bands under 0.8 hold few rows. The threshold does not transfer to a new domain (W3).</p>
+        </section>
+      )}
+
       <div className="grid xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-6">
         <section className="rounded-xl border border-line bg-card p-6 flex flex-col gap-3">
           <div className="flex items-baseline justify-between flex-wrap gap-2"><h2 className="text-[15px] font-semibold">Agreement with Jev&apos;s published answers</h2><span className="text-xs text-muted">not accuracy · small samples · not held out</span></div>
