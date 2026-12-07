@@ -135,14 +135,14 @@ export default function Findings() {
 
       <FineTune data={res[size].lora ?? null} size={size} />
 
-      {res.abstain && (
+      {res[size].abstain && (
         <section className="rounded-xl border border-line bg-card p-6 flex flex-col gap-3">
           <div className="flex items-baseline justify-between flex-wrap gap-2">
-            <h2 className="text-[15px] font-semibold">Hit rate by confidence band · test split · {res.abstain.model.split("/")[1]}</h2>
+            <h2 className="text-[15px] font-semibold">Hit rate by confidence band · test split · {res[size].abstain.model.split("/")[1]}</h2>
             <span className="text-xs text-muted">uncalibrated · one run · threshold chosen on val</span>
           </div>
           {([["boolq", "BoolQ · Noul"], ["ag_news", "AG News · Choice"]] as const).map(([ds, name]) => {
-            const t = res.abstain.splits.test[ds];
+            const t = res[size].abstain.splits.test[ds];
             const top = t.thresholds.find((x: any) => x.unsure_below === 0.8);
             return (
               <div key={ds} className="flex flex-col gap-2">

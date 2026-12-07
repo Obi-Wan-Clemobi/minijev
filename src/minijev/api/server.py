@@ -327,6 +327,7 @@ def v1_results():
             "order_bias": load(f"order_bias{suffix}.json"),
             "template_sensitivity": load(f"template_sensitivity{suffix}.json"),
             "lora": load(f"lora{suffix}.json"),
+            "abstain": load(f"abstain_bands{suffix}.json"),
             "quality": {task: {k: v for k, v in r.items() if k != "rows"}
                         for task, r in ((load(f"quality{suffix}.json") or {}).get("tasks") or {}).items()} or None,
         }
@@ -334,7 +335,6 @@ def v1_results():
     out["single_decision"] = {k: e10.get(k) for k in ("n", "single_decision", "generation_costs",
                                                         "label_vs_readout_agreement")}
     out["demo"] = load("demo.json")
-    out["abstain"] = load("abstain_bands.json")
     return out
 
 
