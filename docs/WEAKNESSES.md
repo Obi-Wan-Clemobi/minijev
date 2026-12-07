@@ -286,3 +286,6 @@ average gap between stated confidence and accuracy.
 - **Measured (2026-12-04), Qwen2.5-0.5B-Instruct, one request of 3 questions:** the logits of `Engine` and of the
   astral-codex `LocalEngine` are identical (maximum difference 0.0) in the naive, kv and packed modes. 24 of the 27 model-marked tests
   pass. The 3 template tests fail because they need Qwen2.5-1.5B (the app model), which is not on this machine.
+- **Measured (2026-12-06), Qwen2.5-1.5B-Instruct, the same request, eager attention:** the logits of `Engine` and of
+  `LocalEngine` are identical (maximum difference 0.0) in the naive, kv and packed modes, with and without a shared
+  question head. All 27 model-marked tests pass through each engine, the 3 template tests included.
