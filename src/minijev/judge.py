@@ -4,12 +4,47 @@ from __future__ import annotations
 
 import math
 import time
+import uuid
 from dataclasses import replace
 
 from .engine_api import Branch, EngineAPI as Engine, groups
 from .primitives import answer, class_logits, rounded, softmax
 from .prompt import LETTERS, choice_block, noul_block, proposal_block, render, render_inline, score_listwise_block
 from .settings import Settings
+
+
+SCHEMA_VERSION = 1  # the frozen shape of the ask() response; a change to a field raises this number
+UNSURE = "unsure"  # the label of an answer whose confidence is below the threshold
+
+
+def confidence_of(a: dict) -> float:
+    """0 (a coin flip) to 1 (certain). A Noul has no confidence field of its own: use |2p - 1|."""
+    return abs(2 * a["noul"] - 1) if a["type"] == "noul" else a["confidence"]
+
+
+def label_of(a: dict) -> str:
+    """The answer as one string: yes or no, the option, or the name of the nearest level."""
+    if a["type"] == "noul":
+        return "yes" if a["noul"] >= 0.5 else "no"
+    if a["type"] == "choice":
+        return a["choice"]
+    return a["legend"][str(min(max(round(a["score"]), 0), len(a["legend"]) - 1))]
+
+
+def minimal_answer(a: dict, unsure_below: float | None, logprobs: bool) -> dict:
+    """Frozen fields: type, label, confidence, unsure, and (only when asked for) probabilities."""
+    conf = confidence_of(a)
+    unsure = unsure_below is not None and conf < unsure_below
+    out = {"type": a["type"], "label": UNSURE if unsure else label_of(a), "confidence": round(conf, 4),
+           "unsure": unsure}
+    if logprobs:
+        if a["type"] == "noul":
+            out["probabilities"] = {"yes": a["noul"], "no": 1 - a["noul"]}
+        elif a["type"] == "score":  # keyed by the level names, the option set of the astral schema, not "0", "1"
+            out["probabilities"] = {a["legend"][i]: p for i, p in a["probabilities"].items()}
+        else:
+            out["probabilities"] = a["probabilities"]
+    return out
 
 
 def validate(req: dict) -> None:
@@ -151,10 +186,16 @@ def with_modes(q: dict, s: Settings) -> dict:
     return q
 
 
-def ask(engine: Engine, req: dict, mode: str = "packed", settings: Settings | None = None, debug: bool = False) -> dict:
-    """The Jev contract: {state, questions} in, {model, answers, usage} out.
+def ask(engine: Engine, req: dict, mode: str = "packed", settings: Settings | None = None, debug: bool = False,
+        minimal: bool = False, unsure_below: float | None = None, logprobs: bool = False) -> dict:
+    """The Jev contract: {state, questions} in, {schema_version, model, answers, usage} out.
 
     settings defaults to Settings.load(): minijev.env plus MINIJEV_* environment variables.
+    minimal: the frozen response for a calling project: {schema_version, run, model, answers, usage}, where each
+    answer is {type, label, confidence, unsure}, with no debug, questions or settings. run is a new random id per
+    call. logprobs adds the probabilities of each answer. unsure_below: an answer with confidence below this
+    value gets the label "unsure" (valid only after calibration on your own labeled data, W3). Without
+    minimal, the full answers stay as they were and gain "unsure" and "confidence" only when unsure_below is set.
     """
     s = settings or Settings.load()
     req = {**req, "questions": {qid: with_modes(q, s) for qid, q in req["questions"].items()}}
@@ -177,9 +218,17 @@ def ask(engine: Engine, req: dict, mode: str = "packed", settings: Settings | No
             answers[other] = {**answers[other], "noul": p}
             answers[qid] = {**answers[qid], "noul": p_not}
             pairs[qid] = {"opposite_of": other, "sum_before": before}
+    model = f"minijev-poc ({engine.name})"
+    if minimal:
+        return {"schema_version": SCHEMA_VERSION, "run": uuid.uuid4().hex, "model": model,
+                "answers": {qid: minimal_answer(a, unsure_below, logprobs) for qid, a in answers.items()},
+                "usage": usage}
+    if unsure_below is not None:
+        answers = {qid: {**a, "confidence": confidence_of(a), "unsure": confidence_of(a) < unsure_below}
+                   for qid, a in answers.items()}
     if not debug:
         answers = {qid: rounded(a) for qid, a in answers.items()}
-    resp = {"model": f"minijev-poc ({engine.name})", "answers": answers, "usage": usage}
+    resp = {"schema_version": SCHEMA_VERSION, "model": model, "answers": answers, "usage": usage}
     if debug:
         prov = s.fitted.get("provenance") if s.fitted else None
         resp["debug"] = {"raw": raw, "warnings": warnings, "calibration": applied, "calibration_provenance": prov,

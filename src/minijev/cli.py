@@ -30,8 +30,12 @@ def main(argv: list[str] | None = None) -> None:
     a.add_argument("--type", choices=["noul", "choice", "score"], default="noul")
     a.add_argument("--options", nargs="+", help="Choice options")
     a.add_argument("--levels", nargs="+", help="Score levels, lowest first")
-    a.add_argument("--json", dest="request", help="a request file: {\"state\": …, \"questions\": {…}}")
+    a.add_argument("--json", dest="request", help="a request file, or - for stdin (keeps private input off disk): "
+                   "{\"state\": …, \"questions\": {…}}")
     a.add_argument("--model", help="override MINIJEV_MODEL")
+    a.add_argument("--minimal", action="store_true", help="print the frozen minimal response")
+    a.add_argument("--unsure-below", type=float, metavar="C", help="confidence below C gives the label 'unsure'")
+    a.add_argument("--logprobs", action="store_true", help="with --minimal: include the probabilities")
     s = sub.add_parser("serve", help="start the HTTP API")
     s.add_argument("--port", type=int, default=8000)
     s.add_argument("--host", default="127.0.0.1")
@@ -45,8 +49,11 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     if args.request:
-        with open(args.request) as f:
-            req = json.load(f)
+        if args.request == "-":
+            req = json.load(sys.stdin)
+        else:
+            with open(args.request) as f:
+                req = json.load(f)
     else:
         if not (args.state and args.question):
             ap.error("ask needs STATE and QUESTION, or --json FILE")
@@ -64,7 +71,8 @@ def main(argv: list[str] | None = None) -> None:
     from .judge import ask
     from .loader import load_engine
     engine = load_engine(args.model)
-    json.dump(ask(engine, req), sys.stdout, indent=2)
+    json.dump(ask(engine, req, minimal=args.minimal, unsure_below=args.unsure_below, logprobs=args.logprobs),
+              sys.stdout, indent=2)
     print()
 
 

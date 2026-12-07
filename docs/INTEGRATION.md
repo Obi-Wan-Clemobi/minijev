@@ -15,6 +15,14 @@ Each question has a `type` (`noul`, `choice` or `score`), `instructions`, and `c
 The answer holds the value, `probabilities` and `confidence`. All questions of one request share one pass over the
 state. Write concrete questions: a vague question is read literally (W8).
 
+## Frozen response (schema_version 1)
+
+`from minijev.step import decide` is the synchronous call. `minijev ask --json - --minimal` is the CLI (JSON on
+stdin). `/v1/ask` with `"minimal": true` is the HTTP form. All return `{schema_version, run, model, answers, usage}`.
+Each answer holds `type`, `label`, `confidence` (0 to 1) and `unsure`. `unsure_below=C` sets the label `unsure` when
+the confidence is below C. A Noul confidence is |2p - 1|. `logprobs=True` adds `probabilities`. `run` is a new random
+id per call. A change to these fields raises `schema_version`.
+
 ## Choose the engine
 
 `MINIJEV_ENGINE=module:callable` selects the engine. The default is the local `Engine` in this package. The model
@@ -42,8 +50,8 @@ data needs fresh labels.
 ## What it does not do
 
 - It cannot write free-form text.
-- It has no abstain output. Use a confidence threshold, valid only after calibration on your own labeled data
-  (W3).
+- Its abstain output is a confidence threshold, valid only after calibration on your own labeled data (W3). No
+  labeled data measures the threshold yet (size 0).
 - Calibration was fitted on BoolQ and AG News. It does not transfer to a new domain (Measured, W3).
 - Long states lose details (Measured to 8k tokens, W11). Agent-routing questions did not beat simple baselines (W20).
 - The split was tested on Qwen2.5-0.5B only. The tests for the 1.5B app model have not run (WEAKNESSES.md, W19).
