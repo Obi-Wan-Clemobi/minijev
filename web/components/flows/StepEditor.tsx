@@ -17,6 +17,24 @@ export function StepEditor({ flow, step, focus, onChange, onDelete, onClose }: {
   flow: Flow; step: Step; focus: number | null;
   onChange: (f: Flow) => void; onDelete: () => void; onClose: () => void;
 }) {
+  if (step.spell) return (   // another spell: shown, not edited (the file is the source)
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <h2 className="text-[15px] font-semibold m-0">Step <span className="font-mono text-muted text-sm">{step.id}</span> · {step.spell}</h2>
+        <button className={`${small} ml-auto`} onClick={onClose}>Close</button>
+      </div>
+      <p className="m-0 text-xs text-muted leading-normal">
+        This step is not a decision, so the page shows it and keeps it as it is. Edit it in the astral flow file.
+        {step.spell === "claude" && " The run stops here and Claude does this part."}
+      </p>
+      <pre className="p-2 rounded-md bg-surface border border-line overflow-x-auto text-[11px] whitespace-pre-wrap">{JSON.stringify(step.raw, null, 2)}</pre>
+      <div className="flex gap-2">
+        {flow.start === step.id ? <span className="text-xs text-ok">Every run starts here.</span>
+          : <button className={small} onClick={() => onChange({ ...flow, start: step.id })}>Start here</button>}
+        <button className={`${small} ml-auto !text-warn`} onClick={onDelete}>Delete step</button>
+      </div>
+    </div>
+  );
   const set = (patch: Partial<Step>) => onChange(updateStep(flow, step.id, patch));
   const setT = (ts: Transition[]) => set({ transitions: ts });
   const crit = step.criteria;

@@ -12,14 +12,20 @@ export type Criteria = Record<string, string | null> | string[] | null;
 export type SubQuestion = { id: string; type: StepType; instructions: string; criteria?: Criteria };
 // A Choice step's options from an earlier step's answer: map[String(answer)] is the options of that answer.
 export type OptionsFrom = { step: string; map: Record<string, Record<string, string | null>> };
+// A step of another spell (an astral flow only): the page shows it and keeps its JSON in `raw`, but does not edit it. Its
+// `type` is a placeholder, `instructions` is a one-line summary, and its arrows come from `on` or `edges`.
+export type Spell = "generate" | "command" | "claude" | "check" | "worker";
 export type Step = {
   id: string; type: StepType; instructions: string;
   criteria?: Criteria; options_from?: OptionsFrom | null; fanout?: SubQuestion[];
   position: { x: number; y: number }; transitions: Transition[];
+  spell?: Spell; raw?: Record<string, unknown>;
 };
 // A sample request, and the answer each listed step should give (a step the run does not reach is not checked).
 export type Example = { query: string; expect: Record<string, Answer> };
-export type Flow = { id: string; name: string; description: string; version: string; start: string; steps: Record<string, Step>; examples?: Example[] };
+// keeps: work outside the flow that stays with Claude. astral: the other top-level keys of an astral flow (inputs, trigger), kept as they are.
+export type Flow = { id: string; name: string; description: string; version: string; start: string; steps: Record<string, Step>; examples?: Example[];
+  keeps?: string[]; astral?: Record<string, unknown> };
 
 // One answered question. question_id is the step id for the step's own question, or a fan-out question id; only
 // the own question's decision has transition and next. state is the request (the same for every step of a run).
@@ -32,6 +38,7 @@ export type Usage = { input_tokens: number; requests: number };
 export type RunEnd = {
   event: "end"; status: "completed" | "escalated" | "no_transition" | "max_steps" | "invalid" | "error"; step: string | null;
   decisions: Decision[]; message?: string; path?: string[]; usage?: Usage; confidence?: number; condition?: Condition | null;
+  reason?: string; part?: { name: string; instructions: string };
   errors?: { step: string | null; message: string }[]; warnings?: { step: string | null; message: string }[];
 };
 export type RunEvent = ({ event: "decision" } & Decision) | RunEnd;
@@ -49,6 +56,7 @@ export function optionsOf(s: Step | SubQuestion): Record<string, string | null> 
 
 /** Every answer a step (or fan-out question) can give, in order: yes/no, the option keys, or the level numbers. */
 export function answersOf(s: Step | SubQuestion): Answer[] {
+  if ("spell" in s && s.spell) return [...new Set(s.transitions.map((t) => t.from_answer).filter((a): a is Answer => a != null))];
   if (s.type === "noul") return [true, false];
   if (s.type === "choice") return Object.keys(optionsOf(s));
   return ((s.criteria as string[]) ?? []).map((_, i) => i);
@@ -114,7 +122,7 @@ export function toNodes(flow: Flow, decisions: Decision[], running: string | nul
     data: {
       step: s, start: s.id === flow.start, decision: last.get(s.id),
       status: (end && end.step === s.id && end.status !== "completed" && end.status !== "escalated" ? "failed"
-        : running === s.id ? "current" : last.has(s.id) ? "visited" : "idle") as StepStatus,
+        : running === s.id ? "current" : last.has(s.id) || end?.path?.includes(s.id) || (end?.step === s.id && !!s.spell) ? "visited" : "idle") as StepStatus,
       problem: end && end.step === s.id ? end.message : undefined,
     },
   }));
@@ -149,7 +157,7 @@ export function toEdges(flow: Flow, decisions: Decision[]) {
 
 export function connect(flow: Flow, source: string, handle: string | null | undefined, target: string): Flow {
   const s = flow.steps[source];
-  if (!s || source === target) return flow;
+  if (!s || source === target || s.spell) return flow;   // the arrows of another spell are not edited here
   const { from_question, from_answer } = fromHandle(s, handle);
   const t: Transition = from_question ? { from_answer, from_question, target } : { from_answer, target };
   return { ...flow, steps: { ...flow.steps, [source]: { ...s, transitions: [...s.transitions, t] } } };

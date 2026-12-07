@@ -2,11 +2,23 @@ import { describe, expect, it } from "vitest";
 import ladder from "../../poc/flows/templates/work-ladder.json";
 import tool from "../../poc/flows/templates/tool-selection.json";
 import triage from "../../poc/flows/templates/customer-triage.json";
-import { eventFromAstral, fromAstral, toAstral } from "../lib/astralFlow";
-import type { Decision, Flow, RunEnd, RunEvent } from "../lib/flow";
+import { eventFromAstral, fromAstral, toAstral, type AstralFlow } from "../lib/astralFlow";
+import { answersOf, connect, type Decision, type Flow, type RunEnd, type RunEvent } from "../lib/flow";
 
 // null and a missing field mean the same in the flow JSON (null from_answer = any answer)
-const plain = (x: unknown) => JSON.parse(JSON.stringify(x, (_, v) => (v === null ? undefined : v)));
+const plain = (x: unknown) => JSON.parse(JSON.stringify(x, (k, v) => (v === null || k === "raw" ? undefined : v)));
+// The shape of astral's change-entry flow: a command, a decision with state_from, a generate step and a Claude part.
+const CHANGE_ENTRY = {
+  workflow: "change-entry", version: 1, summary: "Draft a changelog entry", description: "d", trigger: "A change is ready.",
+  keeps: ["design decisions", "the final wording"], inputs: { query: { type: "text", sensitivity: "private" } }, start: "diff",
+  steps: {
+    diff: { command: { grant: "git-diff", command: "diff" }, on: { accepted: "route", exhausted: "ESCALATE" } },
+    route: { decide: { questions: [{ type: "noul", instructions: "Is this visible to a user?" }], state_from: { DIFF: "diff" } },
+      edges: [{ when: { answer: true, confidence_gte: 0.7 }, to: "draft" }, { to: "review" }] },
+    draft: { generate: { prompt: "Write one entry.\n\n$diff" }, checks: ["lexical.grounded_terms"] },
+    review: { claude: { name: "review the change", instructions: "Write the entry yourself." } },
+  },
+};
 const FLOWS = { "work-ladder": ladder, "tool-selection": tool, "customer-triage": triage } as unknown as Record<string, Flow>;
 
 describe("minijev flow <-> astral workflow", () => {
@@ -36,10 +48,28 @@ describe("minijev flow <-> astral workflow", () => {
     expect(a.ui!.position![own.id]).toEqual(own.position);
   });
 
-  it("refuses a step that is not a decide step", () => {
-    const a = toAstral(FLOWS["tool-selection"]);
-    const first = Object.keys(a.steps)[0];
-    expect(() => fromAstral({ ...a, steps: { ...a.steps, [first]: { generate: { prompt: "x" } } } })).toThrow(/decide steps only/);
+  it("shows the steps of other spells and writes them back unchanged", () => {
+    const wf = JSON.parse(JSON.stringify(CHANGE_ENTRY)) as AstralFlow;
+    const f = fromAstral(wf);
+    expect(Object.fromEntries(Object.entries(f.steps).map(([k, s]) => [k, s.spell ?? "decide"]))).toEqual({ diff: "command", route: "decide", draft: "generate", review: "claude" });
+    expect(f.steps.review.instructions).toMatch(/^Claude does: review the change/);
+    expect(f.steps.diff.transitions.map((t) => [t.from_answer, t.target])).toEqual([["accepted", "route"], ["exhausted", "ESCALATE"]]);
+    expect(f.keeps).toEqual(wf.keeps);
+    const back = toAstral(f);
+    expect(back.steps.diff).toEqual(wf.steps.diff);
+    expect(back.steps.draft).toEqual(wf.steps.draft);
+    expect(back.steps.review).toEqual(wf.steps.review);
+    expect(back.steps.route).toEqual(wf.steps.route);
+    expect(back.keeps).toEqual(wf.keeps);
+    expect(back.inputs).toEqual(wf.inputs);
+    expect((back as Record<string, unknown>).trigger).toBe(wf.trigger);
+  });
+
+  it("the arrows of another spell are not edited by the page", () => {
+    const f = fromAstral(JSON.parse(JSON.stringify(CHANGE_ENTRY)) as AstralFlow);
+    expect(connect(f, "review", null, "diff")).toBe(f);
+    expect(answersOf(f.steps.diff)).toEqual(["accepted", "exhausted"]);
+    expect(answersOf(f.steps.review)).toEqual([]);
   });
 
   it("run events: Score answers and probabilities return to level indexes", () => {

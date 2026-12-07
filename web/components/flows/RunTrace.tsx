@@ -73,7 +73,8 @@ export function RunTrace({ flow, decisions, end, running, onSelect }: {
           {end.message && <span className="text-xs text-muted">{end.message}</span>}
           {end.errors?.map((e, i) => <span key={i} className="text-xs text-warn">{e.step ? `${e.step}: ` : ""}{e.message}</span>)}
           {end.status === "completed" && <span className="text-xs text-muted">Path: {end.path?.join(" → ")} → DONE · {own.length} step{own.length === 1 ? "" : "s"} · {(total / 1000).toFixed(1)} s</span>}
-          {end.status === "escalated" && <span className="text-xs text-muted">At <span className="font-mono">{end.step}</span>: sure {end.confidence?.toFixed(2)}{end.condition ? ` (arrow: ${conditionLabel(end.condition)})` : ""}. The large model decides from here.</span>}
+          {end.part && <span className="text-xs"><span className="font-medium text-accent">Claude does:</span> {end.part.name} — <span className="text-muted">{end.part.instructions}</span></span>}
+          {end.status === "escalated" && !end.part && <span className="text-xs text-muted">At <span className="font-mono">{end.step}</span>{end.confidence != null ? `: sure ${end.confidence.toFixed(2)}` : end.reason ? ` (${end.reason})` : ""}{end.condition ? ` (arrow: ${conditionLabel(end.condition)})` : ""}. The large model decides from here.</span>}
           {end.usage && <span className="text-xs text-muted">{end.usage.requests} request{end.usage.requests === 1 ? "" : "s"} · {end.usage.input_tokens.toLocaleString()} input tokens</span>}
         </div>
       )}

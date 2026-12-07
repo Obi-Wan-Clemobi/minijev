@@ -22,3 +22,28 @@ The API address comes from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000
 
 Checks: `npm test` compares `lib/scoring.ts` with the Python `answer()` on 60 fixture cases
 (`poc/tests/scoring_fixture.py` writes them), and tests the flow conversion in `lib/flow.ts`. `npm run lint` and `npx tsc --noEmit` check the code.
+
+
+## Open the State machine page on astral flows (two commands)
+
+The page can run flows from `astral serve` (decide, generate, command and Claude steps). Use two terminals.
+
+1. Start astral serve. It binds 127.0.0.1 only and prints a token at every start. Copy the line `token: ...`.
+
+       cd ~/Code/minijev/poc
+       PYTHONPATH=~/Code/astral-codex/framework/src uv run python -m astral.cli serve --origin http://localhost:3000
+
+   The port is 8787 and the allowed origin must be the exact address of the page (port 3000). Run it from `poc/`, so that
+   the decide spell finds `minijev.env` and the calibration. For a trial that leaves your files alone, put
+   `ASTRAL_CONFIG_DIR=/tmp/x ASTRAL_STATE_DIR=/tmp/y` before the command.
+2. Start the page with the astral backend.
+
+       cd ~/Code/minijev/web
+       NEXT_PUBLIC_FLOWS_BACKEND=astral npm run dev -- --port 3000
+
+3. Open http://localhost:3000/flows, paste the token in the toolbar field (kept in `sessionStorage` only) and press Connect.
+   Pick a template (for example `change-entry` or `customer-triage`) and press Run. A `command` step needs an approved
+   grant (`astral grants allow`); without it the run hands back at that step.
+
+Steps of other spells are shown and kept as they are: the page edits decide steps only. The line under the canvas lists what is
+offloaded, what Claude does and what Claude keeps. A Claude part is the dashed box "Claude does": the run stops there.

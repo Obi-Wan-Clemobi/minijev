@@ -263,6 +263,13 @@ function Builder() {
               <MiniMap pannable zoomable className="!hidden md:!block" />
             </ReactFlow>
           </div>
+          {(problems.offloaded || problems.claude || problems.keeps) && (   // astral: who does what in this flow
+            <div className="flex flex-col gap-0.5 text-xs" data-testid="flow-summary">
+              <span><span className="font-medium">offloaded:</span> {problems.offloaded?.length ? problems.offloaded.map((o) => `${o.step} (${o.spell})`).join(", ") : "none"}</span>
+              <span><span className="font-medium text-accent">claude:</span> {problems.claude?.length ? problems.claude.map((c) => `${c.step}: ${c.name}`).join("; ") : "none"}</span>
+              <span><span className="font-medium">keeps:</span> {problems.keeps?.length ? problems.keeps.join("; ") : "none"}</span>
+            </div>
+          )}
           {(problems.errors.length > 0 || problems.warnings.length > 0) && (
             <div className="flex flex-col gap-0.5 text-xs">
               {problems.errors.map((p, i) => <span key={`e${i}`} className="text-warn">Error{p.step ? ` in ${p.step}` : ""}: {p.message}</span>)}

@@ -62,7 +62,9 @@ export const api = {
   flowTemplates: (): Promise<Flow[]> => FLOWS_BACKEND === "astral"
     ? callAstral<AstralFlow[]>("/v1/flows/templates").then((ts) => ts.flatMap((t) => { try { return [fromAstral(t)]; } catch { return []; } }))
     : call<Flow[]>("/v1/flows/templates"),
-  flows: () => FLOWS_BACKEND === "astral" ? callAstral<{ id: string; name: string; saved: string }[]>("/v1/flows") : call<{ id: string; name: string; saved: string }[]>("/v1/flows"),
+  flows: () => FLOWS_BACKEND === "astral"
+    ? callAstral<{ id: string; name: string; saved: string }[]>("/v1/flows").then((fs) => fs.map((f) => ({ ...f, saved: f.saved.slice(0, 16).replace("T", " ") })))   // "2026-12-07 20:53"
+    : call<{ id: string; name: string; saved: string }[]>("/v1/flows"),
   flow: (id: string): Promise<Flow> => FLOWS_BACKEND === "astral"
     ? callAstral<AstralFlow>(`/v1/flows/${encodeURIComponent(id)}`).then(fromAstral)
     : call<Flow>(`/v1/flows/${encodeURIComponent(id)}`),
@@ -82,7 +84,11 @@ export const api = {
   runEvent: (e: RunEvent, flow: Flow): RunEvent => (FLOWS_BACKEND === "astral" ? eventFromAstral(e, flow) : e),
 };
 
-export type FlowCheck = { errors: { step: string | null; message: string }[]; warnings: { step: string | null; message: string }[] };
+export type FlowCheck = {
+  errors: { step: string | null; message: string }[]; warnings: { step: string | null; message: string }[];
+  // astral only: what a local worker does, what Claude does, and the work outside the flow that Claude keeps
+  offloaded?: { step: string; spell: string }[]; claude?: { step: string; name: string; instructions: string }[]; keeps?: string[];
+};
 
 export type TreeBranch = {
   question: string; label: string; type: string; pointwise: boolean; head: number | null;
