@@ -12,7 +12,7 @@
 
 ## Measured
 
-- 125 fast tests pass (`cd poc && HF_HUB_OFFLINE=1 uv run pytest -m "not model"`).
+- 126 fast tests pass (`cd poc && HF_HUB_OFFLINE=1 uv run pytest -m "not model"`).
 - 27 of 27 model-marked tests pass on Qwen2.5-1.5B through `Engine` and through `LocalEngine`. 28 fast and 4 model flow
   tests pass.
 - `Engine` and `LocalEngine` logits are identical (maximum difference 0.0) in naive, kv and packed modes on 0.5B and 1.5B.
