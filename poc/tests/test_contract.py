@@ -117,3 +117,10 @@ def test_response_meets_the_astral_schema(score_criteria, threshold):
     for logprobs in (False, True):
         resp = decide("Payouts failed.", qs, engine=FakeEngine(), unsure_below=threshold, logprobs=logprobs, settings=RAW)
         astral_valid(resp, qs)
+
+
+@pytest.mark.parametrize("score,level", [(0.49, "calm"), (0.5, "annoyed"), (1.5, "angry"), (2.5, "angry"), (-0.2, "calm")])
+def test_score_label_rounds_half_up(score, level):
+    from minijev.judge import label_of
+    legend = {"0": "calm", "1": "annoyed", "2": "angry"}
+    assert label_of({"type": "score", "score": score, "legend": legend}) == level

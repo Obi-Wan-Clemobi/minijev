@@ -6,7 +6,7 @@
 
 - [x] 0.2 Move `pack`, `pack_tree` and the three readout modes into `src/minijev/tree.py` (torch only); `Engine` calls them
 - [x] 0.3 Model-marked tests get their engine through `load_engine` (`poc/tests/conftest.py: make_engine`)
-- [ ] 0.4 Run the three model-marked groups once the weights are on this Mac (not run: no weights)
+- [x] 0.4 Model-marked tests on real weights (2026-12-06/07): 27 of 27 pass on Qwen2.5-1.5B through `Engine` and through `LocalEngine` (24 of 27 on 0.5B; the 3 template tests need 1.5B). The logits of the two engines are identical (maximum difference 0.0) in all three modes on 0.5B and on 1.5B
 
 ## 1. Move (not started)
 

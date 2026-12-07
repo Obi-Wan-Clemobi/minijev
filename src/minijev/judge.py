@@ -28,7 +28,8 @@ def label_of(a: dict) -> str:
         return "yes" if a["noul"] >= 0.5 else "no"
     if a["type"] == "choice":
         return a["choice"]
-    return a["legend"][str(min(max(round(a["score"]), 0), len(a["legend"]) - 1))]
+    level = math.floor(a["score"] + 0.5)  # half up, as flows.outcome does: 0.5 is level 1, 2.5 is level 3
+    return a["legend"][str(min(max(level, 0), len(a["legend"]) - 1))]
 
 
 def minimal_answer(a: dict, unsure_below: float | None, logprobs: bool) -> dict:
